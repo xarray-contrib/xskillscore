@@ -1297,7 +1297,7 @@ def smape(
 
     .. note::
         Percent error is reported as decimal percent. I.e., a value of 1 is
-        100%.
+        100%. When both inputs are zero, their contribution to the mean is zero.
 
     Parameters
     ----------
