@@ -25,6 +25,8 @@ Features
 
 Bug Fixes
 ~~~~~~~~~
+- Fixed :py:func:`~xskillscore.smape` to count matching zero values as zero error.
+  (:issue:`232`) `Aryan R. Ganjoo`_
 - Fixed :py:func:`~xskillscore.roc` with ``bin_edges="continuous"`` returning
   incorrect areas (down to ``0.0`` instead of ``1.0``) when forecast values fall
   outside the ``[0, 1]`` range of the binary observations. Observations are now
@@ -442,6 +444,7 @@ Testing
 
 .. _`Aaron Spring`: https://github.com/aaronspring
 .. _`Andrew Huang`: https://github.com/ahuang11
+.. _`Aryan R. Ganjoo`: https://github.com/AryanRG
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
 .. _`mcsitter`: https://github.com/mcsitter
