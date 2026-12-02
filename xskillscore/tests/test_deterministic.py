@@ -92,7 +92,7 @@ temporal_only_metrics = [
 ]
 
 
-@pytest.mark.parametrize("metric", [pearson_r, linslope, r2])
+@pytest.mark.parametrize("metric", [pearson_r, linslope, r2, spearman_r])
 @pytest.mark.parametrize("dim", ["time", ["time"]])
 @pytest.mark.parametrize("chunked", [False, True])
 def test_weights_dimension_names_are_not_substrings(metric, dim, chunked):
