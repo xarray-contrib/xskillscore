@@ -597,7 +597,8 @@ def _rmse(a, b, weights, axis, skipna):
     sklearn.metrics.mean_squared_error
     """
     sumfunc, meanfunc = _get_numpy_funcs(skipna)
-    if skipna:
+    # Subtraction already propagates NaNs from either unweighted input.
+    if skipna and weights is not None:
         a, b, weights = _match_nans(a, b, weights)
     weights = _check_weights(weights)
 

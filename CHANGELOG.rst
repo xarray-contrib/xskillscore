@@ -16,6 +16,8 @@ Breaking Changes
 
 Features
 ~~~~~~~~
+- Unweighted :py:func:`~xskillscore.rmse` can now reduce dimensions split across Dask
+  chunks. (:issue:`207`, :issue:`315`) `Boulea7`_
 - Added :py:meth:`xskillscore.Contingency.cramers_v` for measuring association
   between categorical observations and forecasts. (:pr:`459`) `Kkkakania`_
 - Added ``fair`` keyword to :py:func:`~xskillscore.crps_ensemble` implementing the
@@ -442,6 +444,7 @@ Testing
 
 .. _`Aaron Spring`: https://github.com/aaronspring
 .. _`Andrew Huang`: https://github.com/ahuang11
+.. _`Boulea7`: https://github.com/Boulea7
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
 .. _`mcsitter`: https://github.com/mcsitter

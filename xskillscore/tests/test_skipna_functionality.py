@@ -83,6 +83,23 @@ def test_deterministic_metrics_do_not_compute_chunked_inputs(a_dask, b_dask, met
     assert is_dask_collection(result.data)
 
 
+@pytest.mark.parametrize("chunk_a,chunk_b", [(1, 2), (None, 2), (1, None)])
+@pytest.mark.parametrize("skipna", [True, False])
+def test_rmse_reduces_chunked_dimension(a_1d_fixed_nan, b_1d_fixed_nan, chunk_a, chunk_b, skipna):
+    a, b = a_1d_fixed_nan, b_1d_fixed_nan
+    expected = np.sqrt(((a - b) ** 2).mean("time", skipna=skipna))
+    if chunk_a is not None:
+        a = a.chunk(time=chunk_a)
+    if chunk_b is not None:
+        b = b.chunk(time=chunk_b)
+
+    with raise_if_dask_computes():
+        result = rmse(a, b, dim="time", skipna=skipna)
+
+    assert is_dask_collection(result.data)
+    assert_allclose(result.compute(), expected)
+
+
 def drop_nans(a, b, weights=None, dim="time"):
     """
     Masks a and b where they have pairwise nans.
