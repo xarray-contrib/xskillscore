@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 import xarray as xr
-from dask import is_dask_collection
+from dask import config, is_dask_collection
 
 from xskillscore.core.resampling import (
     _gen_idx,
@@ -23,6 +23,30 @@ def assert_dim_coords(a, b):
     # check dim and coords entries
     assert set(list(a.dims)) == set(list(b.dims)), print(a.dims, "!=", b.dims)
     assert set(list(a.coords)) == set(list(b.coords)), print(a.coords, "!=", b.coords)
+
+
+@pytest.mark.parametrize("replace", [True, False])
+def test_resample_iterations_idx_across_chunks(replace):
+    """A bounded batch of global draws must match the eager result and coordinates."""
+    forecast = xr.DataArray(
+        np.arange(24, dtype=np.int64).reshape(2, 12),
+        dims=("station", "time"),
+        coords={"time": np.arange(12) + 10, "month": ("time", np.arange(12) + 1)},
+        name="temperature",
+    )
+    np.random.seed(42)
+    expected = resample_iterations_idx(forecast, 5, dim="time", replace=replace)
+    np.random.seed(42)
+    # Three time positions, the two stations, and five draws fit in each 240-byte chunk.
+    with config.set({"array.chunk-size": "240 B"}):
+        actual = resample_iterations_idx(
+            forecast.chunk({"time": 4}), 5, dim="time", replace=replace
+        )
+
+    assert actual.variable.chunksizes["time"] == (3, 3, 3, 3)
+    assert actual.variable.chunksizes["iteration"] == (5,)
+    assert is_dask_collection(actual)
+    xr.testing.assert_identical(actual.compute(), expected)
 
 
 def test_resampling_identical_dim(f_prob):

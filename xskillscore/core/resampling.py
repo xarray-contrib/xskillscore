@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from math import prod
 from typing import List, Optional
 
+import dask.array as da
 import numpy as np
 import xarray as xr
+from dask import config
+from dask.utils import parse_bytes
 
 from .types import XArray
 
@@ -58,11 +62,9 @@ def resample_iterations(
     .. note::
         This gives the same result as
         :py:func:`~xskillscore.resampling.resample_iterations_idx` but slower.
-        When using ``dask``, the number of tasks in
-        :py:func:`~xskillscore.resampling.resample_iterations` will scale with
-        ``iterations`` but constant chunksize, whereas the tasks in
-        :py:func:`~xskillscore.resampling.resample_iterations_idx` will stay constant
-        with increasing chunksize.
+        With Dask, this function adds tasks for each iteration.
+        :py:func:`~xskillscore.resampling.resample_iterations_idx` groups iterations
+        in the same output chunk.
 
     Parameters
     ----------
@@ -143,11 +145,11 @@ def resample_iterations_idx(
         This is a much faster way to bootstrap/resample each iteration
         individually and applying the function to it. This will create a
         DataArray with dimension ``iteration`` of size ``iterations``.
-        When using ``dask``, the number of tasks in
-        :py:func:`~xskillscore.resampling.resample_iterations` will scale with
-        ``iterations`` but constant chunksize, whereas the tasks in
-        :py:func:`~xskillscore.resampling.resample_iterations_idx` will stay constant
-        with increasing chunksize.
+        With one Dask chunk along ``dim``, increasing ``iterations`` grows each
+        output chunk while the task count stays constant. With multiple chunks
+        along ``dim``, samples are gathered across chunks in batches. Each batch
+        holds all iterations for at least one position along ``dim``. Chunk the
+        other dimensions if a single position across all iterations is too large.
 
     Parameters
     ----------
@@ -179,6 +181,9 @@ def resample_iterations_idx(
     ... )
     >>> xs.resample_iterations_idx(a, 500, "time")  # doctest: +SKIP
     <xarray.DataArray (time: 1000, x: 3, y: 3, iteration: 500)>
+    >>> chunked = a.chunk({"time": 100})
+    >>> xs.resample_iterations_idx(chunked, 10, "time").sizes["iteration"]
+    10
 
     See also
     --------
@@ -218,8 +223,23 @@ def resample_iterations_idx(
         # construct one large DataArray with ``iterations`` as a dimension.
         return np.moveaxis(x.squeeze()[idx.squeeze().transpose()], 0, -1)
 
+    def take_across_chunks(array, indices):
+        """Gather each iteration from the full sampled axis of a chunked variable."""
+        flat_indices = indices.ravel()
+        if isinstance(array, da.Array) and indices.size:
+            # Group complete rows of bootstrap draws so reshaping preserves each batch.
+            iterations_per_row = indices.shape[-1]
+            row_bytes = prod(array.chunksize[:-1]) * array.itemsize * iterations_per_row
+            target_bytes = parse_bytes(config.get("array.chunk-size"))
+            rows = min(array.chunksize[-1], max(1, target_bytes // max(1, row_bytes)))
+            flat_indices = da.from_array(flat_indices, chunks=rows * iterations_per_row)
+        selected = np.take(array, flat_indices, axis=-1)
+        return selected.reshape(array.shape[:-1] + indices.shape)
+
     # generate random indices to select from
     idx_da = _gen_idx(forecast, dim, iterations, select_dim_items, replace, new_dim)
+    variables = (forecast,) if isinstance(forecast, xr.DataArray) else forecast.data_vars.values()
+    split_dim = any(len(var.variable.chunksizes.get(dim, ())) > 1 for var in variables)
     # select those indices in one go
     transpose_kwargs = {"transpose_coords": False} if isinstance(forecast, xr.DataArray) else {}
     # bug fix if singleton dimension
@@ -232,6 +252,16 @@ def resample_iterations_idx(
     # bug fix when only one iteration
     if iterations == 1:
         forecast_smp = forecast.isel({dim: idx_da.isel(iteration=0, drop=True).values})
+    elif split_dim:
+        # Bootstrap indices span the entire sampled dimension, including other chunks.
+        forecast_smp = xr.apply_ufunc(
+            take_across_chunks,
+            forecast,
+            idx_da,
+            input_core_dims=[[dim], [dim, "iteration"]],
+            output_core_dims=[[dim, "iteration"]],
+            dask="allowed",
+        ).transpose(dim, ..., "iteration", **transpose_kwargs)
     else:
         forecast_smp = xr.apply_ufunc(
             select_bootstrap_indices_ufunc,

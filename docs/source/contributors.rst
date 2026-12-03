@@ -4,6 +4,7 @@ Contributors
 
 * Aaron Spring (`github <https://github.com/aaronspring/>`__)
 * Andrew Huang (`github <https://github.com/ahuang11/>`__)
+* Boulea7 (`github <https://github.com/Boulea7/>`__)
 * Dougie Squire (`github <https://github.com/dougiesquire/>`__)
 * mcsitter (`github <https://github.com/mcsitter/>`__)
 * Ray Bell (`github <https://github.com/raybellwaves/>`__
