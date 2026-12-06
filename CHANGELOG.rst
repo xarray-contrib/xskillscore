@@ -64,9 +64,9 @@ Internal Changes
   `Aaron Spring`_
 - Added property-based tests with `Hypothesis <https://hypothesis.readthedocs.io>`_ in
   ``xskillscore/tests/properties`` (metric identities, numpy/dask/accessor/weights/skipna
-  consistency, agreement with scipy and scikit-learn). They run with few examples in the
-  regular test suite and with 1000 examples per test in a nightly ``hypothesis.yml``
-  workflow, following xarray. ``hypothesis`` is a new test dependency. `Aaron Spring`_
+  consistency, agreement with scipy and scikit-learn). They run with 50 examples per test
+  in the regular test suite; ``--hypothesis-profile=slow`` runs 1000 per test locally.
+  ``hypothesis`` is a new test dependency. `Aaron Spring`_
 
 
 xskillscore v0.0.29 (2026-02-18)

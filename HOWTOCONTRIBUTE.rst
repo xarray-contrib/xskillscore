@@ -143,7 +143,7 @@ Preparing Pull Requests
 
    Property-based tests in ``xskillscore/tests/properties`` use
    `Hypothesis <https://hypothesis.readthedocs.io>`_ and run with few examples by
-   default. To search harder, as the nightly CI job does, run::
+   default. To search harder, e.g. when changing a metric, run::
 
     $ pytest xskillscore/tests/properties --hypothesis-profile=slow
 

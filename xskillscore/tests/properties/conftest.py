@@ -1,8 +1,10 @@
 """Hypothesis settings profiles for the property-based tests.
 
 * ``default``: few examples, used by the regular test suite on every PR.
-* ``slow``: many examples, used by the nightly ``hypothesis.yml`` workflow.
-  Run locally with ``pytest xskillscore/tests/properties --hypothesis-profile=slow``.
+* ``slow``: many examples, for a more thorough search before a release or when
+  changing a metric. Run locally with::
+
+      pytest xskillscore/tests/properties --hypothesis-profile=slow
 """
 
 try:
