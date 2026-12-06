@@ -17,7 +17,7 @@ Breaking Changes
 Features
 ~~~~~~~~
 - Add sample weights to :py:class:`xskillscore.Contingency` for area-weighted categorical
-  forecast verification. (:issue:`411`)
+  forecast verification. (:issue:`411`, :pr:`487`) `bingdongni`_
 - Added :py:meth:`xskillscore.Contingency.cramers_v` for measuring association
   between categorical observations and forecasts. (:pr:`459`) `Kkkakania`_
 - Added ``fair`` keyword to :py:func:`~xskillscore.crps_ensemble` implementing the
@@ -496,6 +496,7 @@ Testing
 .. _`Aaron Spring`: https://github.com/aaronspring
 .. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
+.. _`bingdongni`: https://github.com/bingdongni
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
 .. _`mcsitter`: https://github.com/mcsitter

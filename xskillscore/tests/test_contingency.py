@@ -186,15 +186,18 @@ def test_cell_area_weighted_contingency(dataset, chunked):
         obs = xr.Dataset({"a": obs, "b": 1 - obs})
         fcst = xr.Dataset({"a": fcst, "b": 1 - fcst})
     if chunked:
-        obs, fcst, weights = (x.chunk({"cell": 1}) for x in (obs, fcst, weights))
+        obs, fcst = obs.chunk({"cell": 1}), fcst.chunk({"cell": 1})
+        weights = weights.chunk({"cell": 1})
 
     scores = Contingency(obs, fcst, edges, edges, "cell", weights=weights)
     table = scores.table
     if chunked:
         assert table.chunks
     expected = [[[0.5, 0], [0, 2]], [[0, 2], [0.5, 0]]]
-    npt.assert_allclose(table["a"] if dataset else table, expected)
+    npt.assert_allclose((table["a"] if dataset else table).values, expected)
     if dataset:
-        npt.assert_allclose(table["b"], np.asarray(expected)[:, ::-1, ::-1])
+        npt.assert_allclose(table["b"].values, np.asarray(expected)[:, ::-1, ::-1])
     accuracy = scores.accuracy()
-    npt.assert_allclose(accuracy["a"] if dataset else accuracy, [1, 0])
+    if isinstance(accuracy, xr.Dataset):
+        accuracy = accuracy["a"]
+    npt.assert_allclose(accuracy.values, [1, 0])
