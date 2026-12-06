@@ -12,12 +12,13 @@ def _reliability(o, f, bin_edges):
     # if true, imports dask.array later
     is_dask_array = not isinstance(o, np.ndarray) or not isinstance(f, np.ndarray)
 
-    if is_dask_array:
-        r = []
-        N = []
-    else:
-        r = np.zeros((*o.shape[:-1], len(bin_edges) - 1), dtype=float)
-        N = np.zeros_like(r)
+    # dask: collect per-bin results in lists and stack them at the end;
+    # numpy: fill preallocated arrays
+    r_list: list = []
+    N_list: list = []
+    shape = (0,) if is_dask_array else (*o.shape[:-1], len(bin_edges) - 1)
+    r = np.zeros(shape, dtype=float)
+    N = np.zeros_like(r)
 
     for i in range(len(bin_edges) - 1):
         # Follow xhistogram behaviour: all bins are half-open,
@@ -32,8 +33,8 @@ def _reliability(o, f, bin_edges):
         N_f_in_bin = f_in_bin.sum(axis=-1)
         N_o_f_in_bin = o_f_in_bin.sum(axis=-1)
         if is_dask_array:
-            r.append(N_o_f_in_bin / N_f_in_bin)
-            N.append(N_f_in_bin)
+            r_list.append(N_o_f_in_bin / N_f_in_bin)
+            N_list.append(N_f_in_bin)
         else:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
@@ -44,8 +45,8 @@ def _reliability(o, f, bin_edges):
         import dask.array as da
 
         return (
-            da.stack(r, axis=-1).rechunk({-1: -1}),
-            da.stack(N, axis=-1).rechunk({-1: -1}),
+            da.stack(r_list, axis=-1).rechunk({-1: -1}),
+            da.stack(N_list, axis=-1).rechunk({-1: -1}),
         )
     else:
         return r, N

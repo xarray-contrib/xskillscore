@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Tuple, cast
 
 import numpy as np
 import xarray as xr
@@ -19,7 +19,7 @@ def _preprocess_dims(dim: Dim | None, a: XArray) -> Tuple[List[str], Tuple[int, 
         The dimension(s) to apply the function along.
     """
     if dim is None:
-        dim = list(a.dims)
+        dim = cast(List[str], list(a.dims))
     elif isinstance(dim, str):
         dim = [dim]
     axis = tuple(range(-1, -len(dim) - 1, -1))
@@ -129,6 +129,8 @@ def histogram(*args, bins=None, bin_names=None, **kwargs):
     if "dim" in kwargs:
         if isinstance(kwargs["dim"], str):
             kwargs["dim"] = [kwargs["dim"]]
+    if bins is None:
+        raise ValueError("bins must be provided")
     for bin in bins:
         assert isinstance(bin, np.ndarray), f"all bins must be numpy arrays, found {type(bin)}"
 
@@ -155,6 +157,17 @@ def histogram(*args, bins=None, bin_names=None, **kwargs):
         if bin_names:
             args = (arg.rename(bin_names[i]) for i, arg in enumerate(args))
         return xhist(*args, bins=bins, **kwargs)
+
+
+def _to_dataarray(ds: xr.Dataset) -> xr.DataArray:
+    """Stack the data variables of ``ds`` into one DataArray.
+
+    Uses ``Dataset.to_dataarray`` (xarray >= 2023.12) and falls back to the
+    deprecated ``Dataset.to_array`` on older xarray.
+    """
+    if hasattr(ds, "to_dataarray"):
+        return ds.to_dataarray()
+    return ds.to_array()
 
 
 def _bool_to_int(ds):
