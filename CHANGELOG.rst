@@ -46,6 +46,9 @@ Documentation
 
 Internal Changes
 ~~~~~~~~~~~~~~~~
+- Replaced ``mypy`` with ``ty`` for type checking in pre-commit and CI, and fixed its
+  diagnostics. Metrics are now typed to return the type of their inputs.
+  (:pr:`497`) `Aaron Spring`_
 - Fixed the Read the Docs build, which had been failing since Sphinx 9 was released:
   ``sphinx-autosummary-accessors`` (2025.3.1, latest) calls
   ``Autosummary.create_documenter``, removed in Sphinx 9, so importing it in
@@ -57,6 +60,26 @@ Internal Changes
   ``actions/download-artifact@v7``, ``actions/github-script@v8``,
   ``mamba-org/setup-micromamba@v3``) to silence Node.js 20 deprecation warnings.
   `Aaron Spring`_
+- Fixed the weekly upstream-dev CI, which failed while solving its environment
+  because ``ci/dev.yml`` listed ``build``; the conda-forge package is
+  ``python-build``. The job now runs on Python 3.13 (xarray main requires
+  Python >= 3.12), ``ci/install-upstream-wheels.sh`` only uninstalls packages
+  present in the environment (``conda uninstall`` removed nothing when one was
+  missing) and fails on the first error, and xhistogram stays on its conda-forge
+  release because its git main does not build on Python >= 3.12. `Aaron Spring`_
+- Run the ``xskillscore testing`` and ``xskillscore installs`` workflows on pushes
+  to ``main``, not only on pull requests. `Aaron Spring`_
+- Replaced the deprecated ``Dataset.to_array`` with ``Dataset.to_dataarray``,
+  falling back to ``to_array`` on xarray older than 2023.12. `Aaron Spring`_
+- :py:func:`~xskillscore.roc` computes the area with ``dask="parallelized"``, so
+  dask inputs no longer fall back to ``numpy.trapezoid`` with a dask
+  ``FutureWarning`` ("may stop working in a future release"). `Aaron Spring`_
+- The scheduled upstream-dev CI now opens or updates its "Nightly upstream-dev CI
+  failed" issue on every failure, including failures before pytest runs
+  (environment solve, upstream installs), which were previously unreported. The
+  ``report`` job uses ``xarray-contrib/issue-from-pytest-log`` with a
+  ``pytest-reportlog`` log, replacing a download of xarray's ``parse_logs.py``,
+  which no longer exists. `Aaron Spring`_
 
 
 xskillscore v0.0.29 (2026-02-18)

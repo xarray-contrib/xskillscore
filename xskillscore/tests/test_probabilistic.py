@@ -1055,6 +1055,22 @@ def test_roc_long_name_attrs(forecast_1d_long, observation_1d_long, bin_edges, i
     results = roc(observation, forecast, bin_edges, dim="time", return_results="all_as_metric_dim")
     assert _long_name(results) == "relative operating characteristic"
     assert results.probability_bin.attrs["long_name"] == "probability bin edge"
+@pytest.mark.parametrize("drop_intermediate_bool", [True, False])
+@pytest.mark.parametrize("bin_edges", ["continuous", "symmetric"])
+def test_roc_area_dask_matches_numpy_without_future_warning(
+    forecast_1d_long, observation_1d_long, symmetric_edges, bin_edges, drop_intermediate_bool
+):
+    """roc area on dask inputs equals numpy inputs and does not fall back to
+    numpy.trapezoid on dask arrays, which dask warns about with a FutureWarning."""
+    observation = observation_1d_long > 0.5
+    forecast = forecast_1d_long.clip(0, 1)
+    edges = symmetric_edges if bin_edges == "symmetric" else bin_edges
+    kwargs = dict(bin_edges=edges, drop_intermediate=drop_intermediate_bool)
+    expected = roc(observation, forecast, **kwargs)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        actual = roc(observation.chunk(), forecast.chunk(), **kwargs)
+    assert_allclose(actual.compute(), expected)
 
 
 def test_roc_auc_score_random_forecast(forecast_1d_long, observation_1d_long, symmetric_edges):
