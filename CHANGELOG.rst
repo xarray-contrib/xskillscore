@@ -22,6 +22,10 @@ Features
   ensemble-size adjusted, unbiased CRPS of Ferro (2014), matching the ``fair``
   keyword of :py:func:`~xskillscore.rps` and :py:func:`~xskillscore.brier_score`.
   (:issue:`461`, :pr:`462`) `Aaron Spring`_
+- :py:func:`~xskillscore.roc` outputs now carry ``long_name`` attributes
+  (``"false positive rate"``, ``"true positive rate"``, ``"area under curve"``, and
+  ``"probability bin edge"`` on the ``probability_bin`` coordinate), giving proper
+  axis labels when plotting. (:issue:`240`, :pr:`479`) `Abderrahmane El Aoudi`_
 
 Bug Fixes
 ~~~~~~~~~
@@ -71,6 +75,9 @@ Internal Changes
   to ``main``, not only on pull requests. `Aaron Spring`_
 - Replaced the deprecated ``Dataset.to_array`` with ``Dataset.to_dataarray``,
   falling back to ``to_array`` on xarray older than 2023.12. `Aaron Spring`_
+- Removed ``uv.lock``, committed in :pr:`451` but used by neither CI nor the docs
+  build, which install from ``ci/*.yml``. All open Dependabot alerts came from
+  outdated transitive pins in it. `Aaron Spring`_
 - :py:func:`~xskillscore.roc` computes the area with ``dask="parallelized"``, so
   dask inputs no longer fall back to ``numpy.trapezoid`` with a dask
   ``FutureWarning`` ("may stop working in a future release"). `Aaron Spring`_
@@ -468,6 +475,7 @@ Testing
 
 
 .. _`Aaron Spring`: https://github.com/aaronspring
+.. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
