@@ -1252,7 +1252,10 @@ def _drop_intermediate(fpr, tpr):
 
 def _auc(fpr, tpr, dim="probability_bin"):
     """Get area under the curve with trapez method."""
-    # reverse tpr, fpr to fpr, tpr, see numpy.trapz(y, x=None)
+    # reverse tpr, fpr to fpr, tpr, see numpy.trapezoid(y, x=None)
+    # dask="parallelized": dask arrays do not implement numpy.trapezoid, so
+    # dask="allowed" fell back to numpy with a FutureWarning. `dim` is small
+    # (probability bins) but split over several chunks after padding in `roc`.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         area = xr.apply_ufunc(
@@ -1260,7 +1263,9 @@ def _auc(fpr, tpr, dim="probability_bin"):
             tpr,
             fpr,
             input_core_dims=[[dim], [dim]],
-            dask="allowed",
+            dask="parallelized",
+            output_dtypes=[float],
+            dask_gufunc_kwargs={"allow_rechunk": True},
         )
     area = abs(area)
     if (area > 1).any():
