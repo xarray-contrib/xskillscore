@@ -38,6 +38,7 @@ accel = ["bottleneck", "numba >=0.57"]
 test = [
     "xskillscore[accel]",
     "cftime",
+    "hypothesis",
     "matplotlib",
     "packaging",
     "pre-commit",
