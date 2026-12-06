@@ -71,6 +71,9 @@ Internal Changes
   to ``main``, not only on pull requests. `Aaron Spring`_
 - Replaced the deprecated ``Dataset.to_array`` with ``Dataset.to_dataarray``,
   falling back to ``to_array`` on xarray older than 2023.12. `Aaron Spring`_
+- Removed ``uv.lock``, committed in :pr:`451` but used by neither CI nor the docs
+  build, which install from ``ci/*.yml``. All open Dependabot alerts came from
+  outdated transitive pins in it. `Aaron Spring`_
 - :py:func:`~xskillscore.roc` computes the area with ``dask="parallelized"``, so
   dask inputs no longer fall back to ``numpy.trapezoid`` with a dask
   ``FutureWarning`` ("may stop working in a future release"). `Aaron Spring`_
