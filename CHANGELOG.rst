@@ -67,6 +67,9 @@ Internal Changes
   to ``main``, not only on pull requests. `Aaron Spring`_
 - Replaced the deprecated ``Dataset.to_array`` with ``Dataset.to_dataarray``,
   falling back to ``to_array`` on xarray older than 2023.12. `Aaron Spring`_
+- :py:func:`~xskillscore.roc` computes the area with ``dask="parallelized"``, so
+  dask inputs no longer fall back to ``numpy.trapezoid`` with a dask
+  ``FutureWarning`` ("may stop working in a future release"). `Aaron Spring`_
 - The scheduled upstream-dev CI now opens or updates its "Nightly upstream-dev CI
   failed" issue on every failure, including failures before pytest runs
   (environment solve, upstream installs), which were previously unreported. The
