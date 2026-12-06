@@ -32,6 +32,10 @@ Bug Fixes
 - Fixed weighted deterministic metrics rejecting valid weights when an unreduced
   dimension name is a substring of the reduction dimension, such as ``t`` and
   ``time``. (:pr:`488`)
+- Fixed :py:func:`~xskillscore.resample_iterations_idx` adding a coordinate to its
+  input in place when the resampled dimension has no coordinate.
+- Fixed :py:func:`~xskillscore.resample_iterations_idx` failing during computation
+  when an unreduced dimension has Dask chunks of length one.
 - Fixed :py:func:`~xskillscore.roc` with ``bin_edges="continuous"`` returning
   incorrect areas (down to ``0.0`` instead of ``1.0``) when forecast values fall
   outside the ``[0, 1]`` range of the binary observations. Observations are now
