@@ -24,7 +24,7 @@ from .np_deterministic import (
     _spearman_r_eff_p_value,
     _spearman_r_p_value,
 )
-from .types import Dim, XArray
+from .types import Dim, XArray, XArrayT
 from .utils import (
     _fail_if_dim_empty,
     _preprocess_dims,
@@ -80,13 +80,13 @@ def _determine_input_core_dims(dim: str | List[str], weights: XArray | None) -> 
 
 
 def linslope(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Slope of linear fit.
 
     .. math::
@@ -154,13 +154,13 @@ def linslope(
 
 
 def pearson_r(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Pearson's correlation coefficient.
 
     .. math::
@@ -233,13 +233,13 @@ def pearson_r(
 
 
 def pearson_r_p_value(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """2-tailed p-value associated with pearson's correlation coefficient.
 
     Parameters
@@ -391,12 +391,12 @@ def effective_sample_size(a, b, dim="time", skipna=False, keep_attrs=False):
 
 
 def pearson_r_eff_p_value(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """
     2-tailed p-value associated with Pearson's correlation coefficient,
     accounting for autocorrelation.
@@ -498,13 +498,13 @@ def pearson_r_eff_p_value(
 
 
 def spearman_r(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Spearman's correlation coefficient.
 
     Parameters
@@ -572,13 +572,13 @@ def spearman_r(
 
 
 def spearman_r_p_value(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """2-tailed p-value associated with Spearman's correlation coefficient.
 
     Parameters
@@ -641,12 +641,12 @@ def spearman_r_p_value(
 
 
 def spearman_r_eff_p_value(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """
     2-tailed p-value associated with Spearman rank correlation coefficient,
     accounting for autocorrelation.
@@ -748,13 +748,13 @@ def spearman_r_eff_p_value(
 
 
 def r2(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """R^2 (coefficient of determination) score.
 
     We first take the total sum of squares of our known vector, a.
@@ -845,13 +845,13 @@ def r2(
 
 
 def me(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Mean Error.
 
     .. math::
@@ -911,13 +911,13 @@ def me(
 
 
 def rmse(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Root Mean Squared Error.
 
     .. math::
@@ -1075,13 +1075,13 @@ def crmse(
 
 
 def mse(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Mean Squared Error.
 
     .. math::
@@ -1150,13 +1150,13 @@ def mse(
 
 
 def mae(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Mean Absolute Error.
 
     .. math::
@@ -1224,12 +1224,12 @@ def mae(
 
 
 def median_absolute_error(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """
     Median Absolute Error.
 
@@ -1290,13 +1290,13 @@ def median_absolute_error(
 
 
 def mape(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     r"""Mean Absolute Percentage Error.
 
     .. math::
@@ -1373,13 +1373,13 @@ def mape(
 
 
 def smape(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Symmetric Mean Absolute Percentage Error.
 
     .. math::

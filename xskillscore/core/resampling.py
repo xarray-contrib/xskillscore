@@ -1,13 +1,19 @@
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, Dict, List, Literal, Optional, TypedDict
 
 import numpy as np
 import xarray as xr
 
 from .types import XArray
 
-CONCAT_KWARGS = {"coords": "minimal", "compat": "override"}
+
+class _ConcatKwargs(TypedDict):
+    coords: Literal["minimal"]
+    compat: Literal["override"]
+
+
+CONCAT_KWARGS: _ConcatKwargs = {"coords": "minimal", "compat": "override"}
 
 
 def _gen_idx(
@@ -123,7 +129,10 @@ def resample_iterations(
     for i in np.arange(iterations):
         idx = idx_da.sel(iteration=i).data
         forecast_smp_list.append(forecast.isel({dim: idx}).assign_coords({dim: new_dim}))
-    forecast_smp = xr.concat(forecast_smp_list, dim="iteration", **CONCAT_KWARGS)
+    # ty: xr.concat has no overload for a list of Dataset | DataArray
+    forecast_smp = xr.concat(  # ty: ignore[no-matching-overload]
+        forecast_smp_list, dim="iteration", **CONCAT_KWARGS
+    )
     forecast_smp["iteration"] = np.arange(iterations)
     if dim not in forecast.coords:
         del forecast_smp.coords[dim]
@@ -221,7 +230,9 @@ def resample_iterations_idx(
     # generate random indices to select from
     idx_da = _gen_idx(forecast, dim, iterations, select_dim_items, replace, new_dim)
     # select those indices in one go
-    transpose_kwargs = {"transpose_coords": False} if isinstance(forecast, xr.DataArray) else {}
+    transpose_kwargs: Dict[str, Any] = (
+        {"transpose_coords": False} if isinstance(forecast, xr.DataArray) else {}
+    )
     # bug fix if singleton dimension
     singleton_dims = []
     for d in forecast.dims:
