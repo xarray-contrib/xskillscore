@@ -30,6 +30,11 @@ Bug Fixes
   outside the ``[0, 1]`` range of the binary observations. Observations are now
   categorised with a fixed split rather than the forecast-derived threshold, so
   results match ``sklearn.metrics.roc_auc_score``. (:issue:`442`, :pr:`450`) `Aaron Spring`_
+- Fixed :py:func:`~xskillscore.halfwidth_ci_test` returning a ``NaN`` half-width
+  and no significant difference when either score is missing at some time steps.
+  The score means, variances and correlation now use only time steps where both
+  scores are valid, consistent with the sample size. (:issue:`495`, :pr:`496`)
+  `pranjalbhatia710`_
 
 Documentation
 ~~~~~~~~~~~~~
@@ -445,6 +450,7 @@ Testing
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
 .. _`mcsitter`: https://github.com/mcsitter
+.. _`pranjalbhatia710`: https://github.com/pranjalbhatia710
 .. _`Riley X. Brady`: https://github.com/bradyrx
 .. _`Ray Bell`: https://github.com/raybellwaves
 .. _`Taher Chegini`: https://github.com/cheginit
