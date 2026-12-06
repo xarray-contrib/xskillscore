@@ -53,8 +53,6 @@ jobs:
       fail-fast: false
       matrix:
         python-version: [ "3.13" ]
-    outputs:
-      artifacts_availability: ${{ steps.status.outputs.ARTIFACTS_AVAILABLE }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -85,104 +83,55 @@ jobs:
         run: |
           python -c 'import xskillscore; xskillscore.show_versions()'
       - name: Run Tests
-        if: success()
-        id: status
         run: |
-          set -euo pipefail
-          python -m pytest --timeout=60 -rf | tee output-${{ matrix.python-version }}-log || (
-              echo "ARTIFACTS_AVAILABLE=true" >> "$GITHUB_OUTPUT" && false
-          )
-      - name: Upload artifacts
+          python -m pytest --timeout=60 -rf \
+            --report-log output-${{ matrix.python-version }}-log.jsonl
+      - name: Upload pytest log
+        # Upload on any failure; if the job failed before pytest ran there is
+        # no log and the report job says so instead.
         if: |
           failure()
-          && steps.status.outcome == 'failure'
           && github.event_name == 'schedule'
           && github.repository == 'xarray-contrib/xskillscore'
         uses: actions/upload-artifact@v6
         with:
           name: output-${{ matrix.python-version }}-log
-          path: output-${{ matrix.python-version }}-log
+          path: output-${{ matrix.python-version }}-log.jsonl
+          if-no-files-found: ignore
           retention-days: 5
 
   report:
     name: report
     needs: upstream-dev
+    # Report every failure of the scheduled run, including ones before pytest
+    # (environment solve, upstream installs), which previously went unreported.
     if: |
       always()
       && github.event_name == 'schedule'
       && github.repository == 'xarray-contrib/xskillscore'
-      && needs.upstream-dev.outputs.artifacts_availability == 'true'
+      && needs.upstream-dev.result == 'failure'
     runs-on: ubuntu-latest
     permissions:
       issues: write
-    defaults:
-      run:
-        shell: bash
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.x"
       - uses: actions/download-artifact@v7
+        # No artifact exists when the job failed before pytest ran.
+        continue-on-error: true
         with:
-          path: /tmp/workspace/logs
-      - name: Move all log files into a single directory
+          pattern: output-*-log
+          path: logs
+          merge-multiple: true
+      - name: Combine pytest logs
         run: |
-          rsync -a /tmp/workspace/logs/output-*/ ./logs
-          ls -R ./logs
-      - name: Parse logs
-        run: |
-          shopt -s globstar
-          wget https://raw.githubusercontent.com/pydata/xarray/master/.github/workflows/parse_logs.py
-          python parse_logs.py logs/**/*-log
-      - name: Report failures
-        uses: actions/github-script@v8
+          shopt -s nullglob
+          files=(logs/*.jsonl)
+          if (( ${#files[@]} )); then
+            cat "${files[@]}" > pytest-log.jsonl
+          fi
+      - name: Open or update the upstream-dev failure issue
+        # Without pytest-log.jsonl the issue links the run and says no test log exists.
+        uses: xarray-contrib/issue-from-pytest-log@35b4e0a9e06f8e7e261778289cf4b968b722662d # v1.6.2
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const fs = require('fs');
-            const pytest_logs = fs.readFileSync('pytest-logs.txt', 'utf8');
-            const title = "⚠️ Nightly upstream-dev CI failed ⚠️"
-            const workflow_url = `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
-            const issue_body = `[Workflow Run URL](${workflow_url})\n${pytest_logs}`
-            // Run GraphQL query against GitHub API to find the most recent open issue used for reporting failures
-            const query = `query($owner:String!, $name:String!, $creator:String!, $label:String!){
-              repository(owner: $owner, name: $name) {
-                issues(first: 1, states: OPEN, filterBy: {createdBy: $creator, labels: [$label]}, orderBy: {field: CREATED_AT, direction: DESC}) {
-                  edges {
-                    node {
-                      body
-                      id
-                      number
-                    }
-                  }
-                }
-              }
-            }`;
-            const variables = {
-                owner: context.repo.owner,
-                name: context.repo.repo,
-                label: 'CI',
-                creator: "github-actions[bot]"
-            }
-            const result = await github.graphql(query, variables)
-            // If no issue is open, create a new issue,
-            // else update the body of the existing issue.
-            if (result.repository.issues.edges.length === 0) {
-                github.rest.issues.create({
-                    owner: variables.owner,
-                    repo: variables.name,
-                    body: issue_body,
-                    title: title,
-                    labels: [variables.label]
-                })
-            } else {
-                github.rest.issues.update({
-                    owner: variables.owner,
-                    repo: variables.name,
-                    issue_number: result.repository.issues.edges[0].node.number,
-                    body: issue_body
-                })
-            }
+          log-path: pytest-log.jsonl
+          issue-title: "⚠️ Nightly upstream-dev CI failed ⚠️"
+          issue-label: CI
