@@ -125,18 +125,6 @@ allowed-unresolved-imports = [
   "xhistogram.**",
 ]
 
-# Metrics are annotated to return `Dataset | DataArray`, so tests that use a
-# result as one of the two trip these rules. Typing the public API with a
-# TypeVar would let them be re-enabled.
-[[tool.ty.overrides]]
-include = ["xskillscore/tests/**"]
-
-[tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
-missing-union-attribute = "ignore"
-no-matching-overload = "ignore"
-not-subscriptable = "ignore"
-
 [tool.black]
 target-version = ["py311", "py312", "py313", "py314"]
 line-length = 100

@@ -43,7 +43,8 @@ Documentation
 Internal Changes
 ~~~~~~~~~~~~~~~~
 - Replaced ``mypy`` with ``ty`` for type checking in pre-commit and CI, and fixed its
-  diagnostics. (:pr:`497`) `Aaron Spring`_
+  diagnostics. Metrics are now typed to return the type of their inputs.
+  (:pr:`497`) `Aaron Spring`_
 - Fixed the Read the Docs build, which had been failing since Sphinx 9 was released:
   ``sphinx-autosummary-accessors`` (2025.3.1, latest) calls
   ``Autosummary.create_documenter``, removed in Sphinx 9, so importing it in

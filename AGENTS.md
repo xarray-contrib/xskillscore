@@ -111,7 +111,7 @@ The `xskillscore/core/` directory contains the main implementation:
 - **utils.py**: Shared utilities for preprocessing dimensions, weights, and broadcasting
 - **np_deterministic.py**: NumPy implementations of deterministic metrics
 - **np_probabilistic.py**: NumPy implementations of probabilistic metrics
-- **types.py**: Type definitions
+- **types.py**: Type definitions; annotate public metrics with the `XArrayT` TypeVar so a DataArray input returns a DataArray
 
 ### Key Design Patterns
 

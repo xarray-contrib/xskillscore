@@ -2,25 +2,25 @@ from __future__ import annotations
 
 import inspect
 import warnings
-from typing import Callable, Literal, Mapping, Optional, Tuple
+from typing import Callable, Literal, Mapping, Optional, Tuple, cast
 
 import numpy as np
 import scipy.stats as st
 
 from . import deterministic as dm
-from .types import Dim, XArray
+from .types import Dim, XArray, XArrayT
 
 
 def sign_test(
-    forecasts1: XArray,
-    forecasts2: XArray,
-    observations: Optional[XArray] = None,
+    forecasts1: XArrayT,
+    forecasts2: XArrayT,
+    observations: Optional[XArrayT] = None,
     time_dim: str = "time",
     dim: Dim = [],
     alpha: float = 0.05,
     metric: Callable | str | None = None,
     orientation: Literal["negative", "positive"] = "negative",
-) -> Tuple[XArray, XArray, XArray]:
+) -> Tuple[XArrayT, XArrayT, XArrayT]:
     """
     Returns the Delsole and Tippett sign test over the given time dimension.
 
@@ -192,7 +192,8 @@ def sign_test(
     confidence = st.norm.ppf(1 - alpha / 2) * np.sqrt(N)
     confidence.coords["alpha"] = alpha
     significantly_different = abs(walk) > confidence
-    return significantly_different, walk, confidence
+    # walk has the type of the metric results, i.e. of the inputs
+    return significantly_different, cast(XArrayT, walk), confidence
 
 
 def halfwidth_ci_test(
