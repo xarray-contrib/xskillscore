@@ -479,16 +479,17 @@ def threshold_brier_score(
         The observations or set of observations.
     forecasts : xarray.Dataset or xarray.DataArray
         Forecast with required member dimension ``member_dim``.
-    threshold : scalar or 1d scalar
-        Threshold values at which to calculate exceedence Brier scores.
+    threshold : int, float, list of float or xarray.DataArray
+        Thresholds for the exceedance events. For a DataArray, supply sorted
+        values along a single dimension named ``threshold``.
     issorted : bool, optional
         Optimization flag to indicate that the elements of `ensemble` are
         already sorted along `axis`.
     member_dim : str, optional
         Name of ensemble member dimension. By default, 'member'.
     dim : str or list of str, optional
-        Dimension over which to compute mean after computing ``threshold_brier_score``.
-        Defaults to None implying averaging over all dimensions.
+        Dimensions over which to average the scores. By default, all observation
+        dimensions are averaged. Pass ``dim=[]`` to keep the score for each observation.
     weights : xr.DataArray with dimensions from dim, optional
         Weights for `weighted.mean(dim)`. Defaults to None, such that no weighting is
         applied.
@@ -499,26 +500,23 @@ def threshold_brier_score(
     Returns
     -------
     xarray.Dataset or xarray.DataArray
-        (If ``threshold`` is a scalar, the result will have the same shape as
-        observations. Otherwise, it will have an additional final dimension
-        corresponding to the threshold levels. Not implemented yet.)
+        A scalar threshold gives a scalar ``threshold`` coordinate. A list or
+        DataArray of thresholds gives a ``threshold`` dimension unless that
+        dimension is explicitly averaged.
 
     Examples
     --------
-    >>> observations = xr.DataArray(
-    ...     np.random.normal(size=(3, 3)),
-    ...     coords=[("x", np.arange(3)), ("y", np.arange(3))],
-    ... )
-    >>> forecasts = xr.DataArray(
-    ...     np.random.normal(size=(3, 3, 3)),
-    ...     coords=[("x", np.arange(3)), ("y", np.arange(3)), ("member", np.arange(3))],
-    ... )
-    >>> threshold = [0.2, 0.5, 0.8]
-    >>> xs.threshold_brier_score(observations, forecasts, threshold)
-    <xarray.DataArray (threshold: 3)> Size: 24B
-    array([0.27160494, 0.34567901, 0.18518519])
+    >>> observations = xr.DataArray([0, 2], dims="time")
+    >>> forecasts = xr.DataArray([[0, 1], [0, 0]], dims=("time", "member"))
+    >>> weights = xr.DataArray([1, 3], dims="time")
+    >>> xs.threshold_brier_score(observations, forecasts, [0.5, 1.5], weights=weights)
+    <xarray.DataArray (threshold: 2)> Size: 16B
+    array([0.8125, 0.75  ])
     Coordinates:
-      * threshold  (threshold) float64 24B 0.2 0.5 0.8
+      * threshold  (threshold) float64 16B 0.5 1.5
+
+    >>> xs.threshold_brier_score(observations, forecasts, 0.5, dim=[]).values.tolist()
+    [0.25, 1.0]
 
     See Also
     --------
