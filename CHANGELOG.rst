@@ -42,7 +42,7 @@ Documentation
 - Added rules for AI-assisted contributions (shared with ``climpred``) to
   ``AGENTS.md``, ``CONTRIBUTING.md`` and the contribution guide, a pull request
   template that asks for a human-written gist and the prompt, and a workflow that
-  closes pull requests from non-maintainers that link no issue. (:pr:`PRNUM`) `Aaron Spring`_
+  closes pull requests from non-maintainers that link no issue. (:pr:`504`) `Aaron Spring`_
 
 Internal Changes
 ~~~~~~~~~~~~~~~~
