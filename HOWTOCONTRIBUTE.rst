@@ -172,6 +172,15 @@ Preparing Pull Requests
 
     $ pytest xskillscore
 
+   Property-based tests in ``xskillscore/tests/properties`` use
+   `Hypothesis <https://hypothesis.readthedocs.io>`_ and run with few examples by
+   default. To search harder, e.g. when changing a metric, run::
+
+    $ pytest xskillscore/tests/properties --hypothesis-profile=slow
+
+   Hypothesis prints a ``@reproduce_failure(...)`` decorator for every failing
+   example. When you fix a bug found this way, add an explicit regression test.
+
    You can also test the code in the docstrings by doing::
 
     $ pytest --doctest-modules xskillscore --ignore xskillscore/tests

@@ -66,6 +66,13 @@ pytest -m "not slow"  # Skip slow tests
 pytest -m "not network"  # Skip tests requiring network
 ```
 
+Property-based tests (Hypothesis) live in `xskillscore/tests/properties/`; shared
+strategies are in `_strategies.py`, settings profiles in its `conftest.py`. Run with
+many examples (worth doing when changing a metric):
+```bash
+pytest xskillscore/tests/properties --hypothesis-profile=slow
+```
+
 ### Doctests
 
 Run doctests on all modules:

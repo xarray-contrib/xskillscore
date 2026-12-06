@@ -34,6 +34,15 @@ Bug Fixes
   outside the ``[0, 1]`` range of the binary observations. Observations are now
   categorised with a fixed split rather than the forecast-derived threshold, so
   results match ``sklearn.metrics.roc_auc_score``. (:issue:`442`, :pr:`450`) `Aaron Spring`_
+- Fixed :py:func:`~xskillscore.pearson_r`, :py:func:`~xskillscore.pearson_r_p_value`,
+  :py:func:`~xskillscore.r2` and :py:func:`~xskillscore.linslope` for inputs that are
+  constant along ``dim``. Rounding noise (~1e-14) in the mean of a constant series made
+  ``pearson_r`` return ``±1`` with a p-value of ``0`` on numpy arrays but ``NaN`` on dask
+  arrays, and ``r2`` return values like ``-4e31``. Anomalies of constant series are now
+  exactly zero, so ``pearson_r`` and ``linslope`` (constant ``a``) return ``NaN`` and ``r2``
+  with constant ``a`` returns ``-inf`` (or ``NaN`` for a perfect forecast), as
+  ``sklearn.metrics.r2_score(..., force_finite=False)``. Found with the new
+  property-based tests. `Aaron Spring`_
 
 Documentation
 ~~~~~~~~~~~~~
@@ -87,6 +96,11 @@ Internal Changes
   ``report`` job uses ``xarray-contrib/issue-from-pytest-log`` with a
   ``pytest-reportlog`` log, replacing a download of xarray's ``parse_logs.py``,
   which no longer exists. `Aaron Spring`_
+- Added property-based tests with `Hypothesis <https://hypothesis.readthedocs.io>`_ in
+  ``xskillscore/tests/properties`` (metric identities, numpy/dask/accessor/weights/skipna
+  consistency, agreement with scipy and scikit-learn). They run with 50 examples per test
+  in the regular test suite; ``--hypothesis-profile=slow`` runs 1000 per test locally.
+  ``hypothesis`` is a new test dependency. `Aaron Spring`_
 
 
 xskillscore v0.0.29 (2026-02-18)

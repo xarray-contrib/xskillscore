@@ -38,6 +38,7 @@ accel = ["bottleneck", "numba >=0.57"]
 test = [
     "xskillscore[accel]",
     "cftime",
+    "hypothesis",
     "matplotlib",
     "packaging",
     "pre-commit",
@@ -116,6 +117,7 @@ exclude = ["asv_bench/", "docs/"]
 # Not installed in the pre-commit hook environment; the CI ty job installs them.
 allowed-unresolved-imports = [
   "bottleneck.**",
+  "hypothesis.**",
   "numba.**",
   "properscoring.**",
   "pytest.**",
