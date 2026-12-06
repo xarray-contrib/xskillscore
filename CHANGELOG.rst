@@ -53,6 +53,12 @@ Internal Changes
   ``actions/download-artifact@v7``, ``actions/github-script@v8``,
   ``mamba-org/setup-micromamba@v3``) to silence Node.js 20 deprecation warnings.
   `Aaron Spring`_
+- The scheduled upstream-dev CI now opens or updates its "Nightly upstream-dev CI
+  failed" issue on every failure, including failures before pytest runs
+  (environment solve, upstream installs), which were previously unreported. The
+  ``report`` job uses ``xarray-contrib/issue-from-pytest-log`` with a
+  ``pytest-reportlog`` log, replacing a download of xarray's ``parse_logs.py``,
+  which no longer exists. `Aaron Spring`_
 
 
 xskillscore v0.0.29 (2026-02-18)
