@@ -16,6 +16,8 @@ Breaking Changes
 
 Features
 ~~~~~~~~
+- Add sample weights to :py:class:`xskillscore.Contingency` for area-weighted categorical
+  forecast verification. (:issue:`411`, :pr:`487`) `bingdongni`_
 - Added :py:meth:`xskillscore.Contingency.cramers_v` for measuring association
   between categorical observations and forecasts. (:pr:`459`) `Kkkakania`_
 - Added ``fair`` keyword to :py:func:`~xskillscore.crps_ensemble` implementing the
@@ -26,14 +28,34 @@ Features
   (RMSE of the anomalies about each input's mean, Taylor 2001), supporting
   ``dim``, ``weights``, ``skipna`` and ``keep_attrs`` like the other distance
   metrics. (:issue:`284`, :pr:`480`) `Abderrahmane El Aoudi`_
+- :py:func:`~xskillscore.roc` outputs now carry ``long_name`` attributes
+  (``"false positive rate"``, ``"true positive rate"``, ``"area under curve"``, and
+  ``"probability bin edge"`` on the ``probability_bin`` coordinate), giving proper
+  axis labels when plotting. (:issue:`240`, :pr:`479`) `Abderrahmane El Aoudi`_
 
 Bug Fixes
 ~~~~~~~~~
+- Fixed weighted deterministic metrics rejecting valid weights when an unreduced
+  dimension name is a substring of the reduction dimension, such as ``t`` and
+  ``time``. (:pr:`488`)
+- Fixed :py:func:`~xskillscore.resample_iterations_idx` adding a coordinate to its
+  input in place when the resampled dimension has no coordinate.
+- Fixed :py:func:`~xskillscore.resample_iterations_idx` failing during computation
+  when an unreduced dimension has Dask chunks of length one.
 - Fixed :py:func:`~xskillscore.roc` with ``bin_edges="continuous"`` returning
   incorrect areas (down to ``0.0`` instead of ``1.0``) when forecast values fall
   outside the ``[0, 1]`` range of the binary observations. Observations are now
   categorised with a fixed split rather than the forecast-derived threshold, so
   results match ``sklearn.metrics.roc_auc_score``. (:issue:`442`, :pr:`450`) `Aaron Spring`_
+- Fixed :py:func:`~xskillscore.pearson_r`, :py:func:`~xskillscore.pearson_r_p_value`,
+  :py:func:`~xskillscore.r2` and :py:func:`~xskillscore.linslope` for inputs that are
+  constant along ``dim``. Rounding noise (~1e-14) in the mean of a constant series made
+  ``pearson_r`` return ``±1`` with a p-value of ``0`` on numpy arrays but ``NaN`` on dask
+  arrays, and ``r2`` return values like ``-4e31``. Anomalies of constant series are now
+  exactly zero, so ``pearson_r`` and ``linslope`` (constant ``a``) return ``NaN`` and ``r2``
+  with constant ``a`` returns ``-inf`` (or ``NaN`` for a perfect forecast), as
+  ``sklearn.metrics.r2_score(..., force_finite=False)``. Found with the new
+  property-based tests. `Aaron Spring`_
 
 Documentation
 ~~~~~~~~~~~~~
@@ -43,6 +65,10 @@ Documentation
   ``__init__``. (:pr:`451`) `Aaron Spring`_
 - Added a `Context7 <https://context7.com/xarray-contrib/xskillscore>`_ documentation
   badge to the README and docs landing page. (:pr:`451`) `Aaron Spring`_
+- Added rules for AI-assisted contributions (shared with ``climpred``) to
+  ``AGENTS.md``, ``CONTRIBUTING.md`` and the contribution guide, a pull request
+  template that asks for a human-written gist and the prompt, and a workflow that
+  closes pull requests from non-maintainers that link no issue. (:pr:`504`) `Aaron Spring`_
 
 Internal Changes
 ~~~~~~~~~~~~~~~~
@@ -83,6 +109,11 @@ Internal Changes
   ``report`` job uses ``xarray-contrib/issue-from-pytest-log`` with a
   ``pytest-reportlog`` log, replacing a download of xarray's ``parse_logs.py``,
   which no longer exists. `Aaron Spring`_
+- Added property-based tests with `Hypothesis <https://hypothesis.readthedocs.io>`_ in
+  ``xskillscore/tests/properties`` (metric identities, numpy/dask/accessor/weights/skipna
+  consistency, agreement with scipy and scikit-learn). They run with 50 examples per test
+  in the regular test suite; ``--hypothesis-profile=slow`` runs 1000 per test locally.
+  ``hypothesis`` is a new test dependency. `Aaron Spring`_
 
 
 xskillscore v0.0.29 (2026-02-18)
@@ -473,6 +504,7 @@ Testing
 .. _`Aaron Spring`: https://github.com/aaronspring
 .. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
+.. _`bingdongni`: https://github.com/bingdongni
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
 .. _`mcsitter`: https://github.com/mcsitter

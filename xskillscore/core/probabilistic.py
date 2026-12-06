@@ -479,16 +479,17 @@ def threshold_brier_score(
         The observations or set of observations.
     forecasts : xarray.Dataset or xarray.DataArray
         Forecast with required member dimension ``member_dim``.
-    threshold : scalar or 1d scalar
-        Threshold values at which to calculate exceedence Brier scores.
+    threshold : int, float, list of float or xarray.DataArray
+        Thresholds for the exceedance events. For a DataArray, supply sorted
+        values along a single dimension named ``threshold``.
     issorted : bool, optional
         Optimization flag to indicate that the elements of `ensemble` are
         already sorted along `axis`.
     member_dim : str, optional
         Name of ensemble member dimension. By default, 'member'.
     dim : str or list of str, optional
-        Dimension over which to compute mean after computing ``threshold_brier_score``.
-        Defaults to None implying averaging over all dimensions.
+        Dimensions over which to average the scores. By default, all observation
+        dimensions are averaged. Pass ``dim=[]`` to keep the score for each observation.
     weights : xr.DataArray with dimensions from dim, optional
         Weights for `weighted.mean(dim)`. Defaults to None, such that no weighting is
         applied.
@@ -499,26 +500,23 @@ def threshold_brier_score(
     Returns
     -------
     xarray.Dataset or xarray.DataArray
-        (If ``threshold`` is a scalar, the result will have the same shape as
-        observations. Otherwise, it will have an additional final dimension
-        corresponding to the threshold levels. Not implemented yet.)
+        A scalar threshold gives a scalar ``threshold`` coordinate. A list or
+        DataArray of thresholds gives a ``threshold`` dimension unless that
+        dimension is explicitly averaged.
 
     Examples
     --------
-    >>> observations = xr.DataArray(
-    ...     np.random.normal(size=(3, 3)),
-    ...     coords=[("x", np.arange(3)), ("y", np.arange(3))],
-    ... )
-    >>> forecasts = xr.DataArray(
-    ...     np.random.normal(size=(3, 3, 3)),
-    ...     coords=[("x", np.arange(3)), ("y", np.arange(3)), ("member", np.arange(3))],
-    ... )
-    >>> threshold = [0.2, 0.5, 0.8]
-    >>> xs.threshold_brier_score(observations, forecasts, threshold)
-    <xarray.DataArray (threshold: 3)> Size: 24B
-    array([0.27160494, 0.34567901, 0.18518519])
+    >>> observations = xr.DataArray([0, 2], dims="time")
+    >>> forecasts = xr.DataArray([[0, 1], [0, 0]], dims=("time", "member"))
+    >>> weights = xr.DataArray([1, 3], dims="time")
+    >>> xs.threshold_brier_score(observations, forecasts, [0.5, 1.5], weights=weights)
+    <xarray.DataArray (threshold: 2)> Size: 16B
+    array([0.8125, 0.75  ])
     Coordinates:
-      * threshold  (threshold) float64 24B 0.2 0.5 0.8
+      * threshold  (threshold) float64 16B 0.5 1.5
+
+    >>> xs.threshold_brier_score(observations, forecasts, 0.5, dim=[]).values.tolist()
+    [0.25, 1.0]
 
     See Also
     --------
@@ -1250,6 +1248,20 @@ def _drop_intermediate(fpr, tpr):
     return fpr, tpr
 
 
+def _assign_long_name(x, long_name):
+    """Assign ``long_name`` to a DataArray or to each data variable of a Dataset,
+    and give the ``probability_bin`` coordinate a ``long_name`` if present."""
+    x = x.copy()
+    if isinstance(x, xr.Dataset):
+        for v in x.data_vars:
+            x[v].attrs["long_name"] = long_name
+    else:
+        x.attrs["long_name"] = long_name
+    if "probability_bin" in x.coords:
+        x["probability_bin"].attrs["long_name"] = "probability bin edge"
+    return x
+
+
 def _auc(fpr, tpr, dim="probability_bin"):
     """Get area under the curve with trapez method."""
     # reverse tpr, fpr to fpr, tpr, see numpy.trapezoid(y, x=None)
@@ -1348,6 +1360,8 @@ def roc(
         reduced by dimensions ``dim``, see ``return_results`` parameter.
         ``true positive rate`` and ``false positive rate`` contain
         ``probability_bin`` dimension with ascending ``bin_edges`` as coordinates.
+        Each output carries a ``long_name`` attribute (``"false positive rate"``,
+        ``"true positive rate"``, ``"area under curve"``), e.g. for plot labels.
 
     Examples
     --------
@@ -1357,6 +1371,8 @@ def roc(
     >>> xs.roc(o, f, category_edges, dim=["time"])
     <xarray.DataArray 'histogram_observations_forecasts' ()> Size: 8B
     array(1.)
+    Attributes:
+        long_name:  area under curve
 
     See also
     --------
@@ -1480,6 +1496,11 @@ def roc(
     tpr = _keep_masked(tpr, forecasts, dim=dim)
     area = _keep_masked(area, forecasts, dim=dim)
 
+    # assign long_name attrs, e.g. for axis labels when plotting (GH #240)
+    fpr = _assign_long_name(fpr, "false positive rate")
+    tpr = _assign_long_name(tpr, "true positive rate")
+    area = _assign_long_name(area, "area under curve")
+
     if return_results == "area":
         return area
     elif return_results == "all_as_metric_dim":
@@ -1489,6 +1510,7 @@ def roc(
             "true positive rate",
             "area under curve",
         ]
+        results = _assign_long_name(results, "relative operating characteristic")
         return results
     elif return_results == "all_as_tuple":
         return fpr, tpr, area
