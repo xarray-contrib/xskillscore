@@ -39,6 +39,10 @@ Documentation
   ``__init__``. (:pr:`451`) `Aaron Spring`_
 - Added a `Context7 <https://context7.com/xarray-contrib/xskillscore>`_ documentation
   badge to the README and docs landing page. (:pr:`451`) `Aaron Spring`_
+- Added rules for AI-assisted contributions (shared with ``climpred``) to
+  ``AGENTS.md``, ``CONTRIBUTING.md`` and the contribution guide, a pull request
+  template that asks for a human-written gist and the prompt, and a workflow that
+  closes pull requests from non-maintainers that link no issue. (:pr:`PRNUM`) `Aaron Spring`_
 
 Internal Changes
 ~~~~~~~~~~~~~~~~
