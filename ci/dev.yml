@@ -29,7 +29,7 @@ dependencies:
   - xhistogram>=0.3.2
   # Package Management
   - asv
-  - build
+  - python-build
   - coveralls
   - doc8
   - hypothesis
@@ -39,5 +39,5 @@ dependencies:
   - pytest-sugar
   - pytest-timeout
   - pytest-xdist
-  - mypy
+  - ty
   - ruff

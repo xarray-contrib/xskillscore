@@ -15,6 +15,36 @@ Feel free to suggest improvements or changes in the workflow.
 .. contents:: Contribution links
    :depth: 2
 
+.. _ai-contributions:
+
+AI-assisted contributions
+-------------------------
+
+AI coding agents are welcome, but review time is limited
+(`climpred discussion #972 <https://github.com/pangeo-data/climpred/discussions/972>`__, which applies to
+``xskillscore`` too). Every pull request must tick this checklist:
+
+* An issue explains why this matters for how you use ``xskillscore``, and a
+  maintainer agreed. "An AI found a bug" is not a use case. Link it with
+  ``Closes #<issue number>`` in the description.
+* Simple rather than easy: fewer lines, more xarray, less numpy; avoid
+  ``try``/``except``.
+* You reviewed and understand each code block. You are the first human reviewer.
+* The description starts with a short gist you wrote yourself, followed by
+  your (edited) initial prompt.
+* Tests, doctests and ``pre-commit`` pass locally before you push. CI minutes
+  are limited.
+* Only one or a few open pull requests at a time.
+
+Pull requests that skip this may be closed without review. Pull requests from
+contributors without write access that link no issue with a closing keyword
+such as ``Closes #123`` in the description are labelled ``needs-issue`` and
+closed automatically. Editing the description to link an issue reopens them.
+The full AI policy is in
+`CONTRIBUTING.md <https://github.com/xarray-contrib/xskillscore/blob/main/CONTRIBUTING.md#ai-policy>`__,
+and coding agents find the same rules in
+`AGENTS.md <https://github.com/xarray-contrib/xskillscore/blob/main/AGENTS.md>`__.
+
 .. _submitfeedback:
 
 Feature requests and feedback
@@ -54,7 +84,8 @@ Fix bugs
 
 Look through the `GitHub issues for bugs <https://github.com/xarray-contrib/xskillscore/labels/bug>`_.
 
-Talk to developers to find out how you can fix specific bugs.
+Talk to developers to find out how you can fix specific bugs. If you found a
+bug yourself, open an issue first (see :ref:`ai-contributions`).
 
 Write documentation
 -------------------
@@ -211,7 +242,8 @@ defined in ``deterministic.py``.
 
 #. Add yourself to the contributors list via ``docs/source/contributors.rst``.
 
-#. Finally, submit a pull request through the GitHub website using this data::
+#. Finally, submit a pull request that links its issue with ``Closes #<issue number>``
+   (see :ref:`ai-contributions`) through the GitHub website using this data::
 
     head-fork: YOUR_GITHUB_USERNAME/xskillscore
     compare: your-branch-name

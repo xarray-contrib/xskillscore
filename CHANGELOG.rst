@@ -22,6 +22,10 @@ Features
   ensemble-size adjusted, unbiased CRPS of Ferro (2014), matching the ``fair``
   keyword of :py:func:`~xskillscore.rps` and :py:func:`~xskillscore.brier_score`.
   (:issue:`461`, :pr:`462`) `Aaron Spring`_
+- :py:func:`~xskillscore.roc` outputs now carry ``long_name`` attributes
+  (``"false positive rate"``, ``"true positive rate"``, ``"area under curve"``, and
+  ``"probability bin edge"`` on the ``probability_bin`` coordinate), giving proper
+  axis labels when plotting. (:issue:`240`, :pr:`479`) `Abderrahmane El Aoudi`_
 
 Bug Fixes
 ~~~~~~~~~
@@ -48,9 +52,16 @@ Documentation
   ``__init__``. (:pr:`451`) `Aaron Spring`_
 - Added a `Context7 <https://context7.com/xarray-contrib/xskillscore>`_ documentation
   badge to the README and docs landing page. (:pr:`451`) `Aaron Spring`_
+- Added rules for AI-assisted contributions (shared with ``climpred``) to
+  ``AGENTS.md``, ``CONTRIBUTING.md`` and the contribution guide, a pull request
+  template that asks for a human-written gist and the prompt, and a workflow that
+  closes pull requests from non-maintainers that link no issue. (:pr:`504`) `Aaron Spring`_
 
 Internal Changes
 ~~~~~~~~~~~~~~~~
+- Replaced ``mypy`` with ``ty`` for type checking in pre-commit and CI, and fixed its
+  diagnostics. Metrics are now typed to return the type of their inputs.
+  (:pr:`497`) `Aaron Spring`_
 - Fixed the Read the Docs build, which had been failing since Sphinx 9 was released:
   ``sphinx-autosummary-accessors`` (2025.3.1, latest) calls
   ``Autosummary.create_documenter``, removed in Sphinx 9, so importing it in
@@ -62,6 +73,29 @@ Internal Changes
   ``actions/download-artifact@v7``, ``actions/github-script@v8``,
   ``mamba-org/setup-micromamba@v3``) to silence Node.js 20 deprecation warnings.
   `Aaron Spring`_
+- Fixed the weekly upstream-dev CI, which failed while solving its environment
+  because ``ci/dev.yml`` listed ``build``; the conda-forge package is
+  ``python-build``. The job now runs on Python 3.13 (xarray main requires
+  Python >= 3.12), ``ci/install-upstream-wheels.sh`` only uninstalls packages
+  present in the environment (``conda uninstall`` removed nothing when one was
+  missing) and fails on the first error, and xhistogram stays on its conda-forge
+  release because its git main does not build on Python >= 3.12. `Aaron Spring`_
+- Run the ``xskillscore testing`` and ``xskillscore installs`` workflows on pushes
+  to ``main``, not only on pull requests. `Aaron Spring`_
+- Replaced the deprecated ``Dataset.to_array`` with ``Dataset.to_dataarray``,
+  falling back to ``to_array`` on xarray older than 2023.12. `Aaron Spring`_
+- Removed ``uv.lock``, committed in :pr:`451` but used by neither CI nor the docs
+  build, which install from ``ci/*.yml``. All open Dependabot alerts came from
+  outdated transitive pins in it. `Aaron Spring`_
+- :py:func:`~xskillscore.roc` computes the area with ``dask="parallelized"``, so
+  dask inputs no longer fall back to ``numpy.trapezoid`` with a dask
+  ``FutureWarning`` ("may stop working in a future release"). `Aaron Spring`_
+- The scheduled upstream-dev CI now opens or updates its "Nightly upstream-dev CI
+  failed" issue on every failure, including failures before pytest runs
+  (environment solve, upstream installs), which were previously unreported. The
+  ``report`` job uses ``xarray-contrib/issue-from-pytest-log`` with a
+  ``pytest-reportlog`` log, replacing a download of xarray's ``parse_logs.py``,
+  which no longer exists. `Aaron Spring`_
 - Added property-based tests with `Hypothesis <https://hypothesis.readthedocs.io>`_ in
   ``xskillscore/tests/properties`` (metric identities, numpy/dask/accessor/weights/skipna
   consistency, agreement with scipy and scikit-learn). They run with 50 examples per test
@@ -455,6 +489,7 @@ Testing
 
 
 .. _`Aaron Spring`: https://github.com/aaronspring
+.. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
