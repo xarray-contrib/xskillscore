@@ -159,12 +159,15 @@ def histogram(*args, bins=None, bin_names=None, **kwargs):
         return xhist(*args, bins=bins, **kwargs)
 
 
-def _to_dataarray(ds: xr.Dataset) -> xr.DataArray:
+def _to_dataarray(ds: XArray) -> xr.DataArray:
     """Stack the data variables of ``ds`` into one DataArray.
 
-    Uses ``Dataset.to_dataarray`` (xarray >= 2023.12) and falls back to the
-    deprecated ``Dataset.to_array`` on older xarray.
+    A DataArray is returned unchanged. Uses ``Dataset.to_dataarray``
+    (xarray >= 2023.12) and falls back to the deprecated ``Dataset.to_array``
+    on older xarray.
     """
+    if isinstance(ds, xr.DataArray):
+        return ds
     if hasattr(ds, "to_dataarray"):
         return ds.to_dataarray()
     return ds.to_array()
