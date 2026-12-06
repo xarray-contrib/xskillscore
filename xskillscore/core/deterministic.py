@@ -985,13 +985,13 @@ def rmse(
 
 
 def crmse(
-    a: XArray,
-    b: XArray,
+    a: XArrayT,
+    b: XArrayT,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     skipna: bool = False,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Centered Root Mean Squared Error.
 
     The root mean squared difference between ``a`` and ``b`` after removing
