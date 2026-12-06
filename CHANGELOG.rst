@@ -55,7 +55,11 @@ Internal Changes
   `Aaron Spring`_
 - Fixed the weekly upstream-dev CI, which failed while solving its environment
   because ``ci/dev.yml`` listed ``build``; the conda-forge package is
-  ``python-build``. `Aaron Spring`_
+  ``python-build``. The job now runs on Python 3.13 (xarray main requires
+  Python >= 3.12), ``ci/install-upstream-wheels.sh`` only uninstalls packages
+  present in the environment (``conda uninstall`` removed nothing when one was
+  missing) and fails on the first error, and xhistogram stays on its conda-forge
+  release because its git main does not build on Python >= 3.12. `Aaron Spring`_
 - Run the ``xskillscore testing`` and ``xskillscore installs`` workflows on pushes
   to ``main``, not only on pull requests. `Aaron Spring`_
 - Replaced the deprecated ``Dataset.to_array`` with ``Dataset.to_dataarray``,
