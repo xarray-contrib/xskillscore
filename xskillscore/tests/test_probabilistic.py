@@ -1055,6 +1055,8 @@ def test_roc_long_name_attrs(forecast_1d_long, observation_1d_long, bin_edges, i
     results = roc(observation, forecast, bin_edges, dim="time", return_results="all_as_metric_dim")
     assert _long_name(results) == "relative operating characteristic"
     assert results.probability_bin.attrs["long_name"] == "probability bin edge"
+
+
 @pytest.mark.parametrize("drop_intermediate_bool", [True, False])
 @pytest.mark.parametrize("bin_edges", ["continuous", "symmetric"])
 def test_roc_area_dask_matches_numpy_without_future_warning(
