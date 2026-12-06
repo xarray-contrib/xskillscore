@@ -20,6 +20,7 @@ from .utils import (
     _keep_nans_masked,
     _preprocess_dims,
     _stack_input_if_needed,
+    _to_dataarray,
     histogram,
 )
 
@@ -1228,7 +1229,7 @@ def _drop_intermediate(fpr, tpr):
     ).compute()
     optimal_idxs["probability_bin"] = np.arange(optimal_idxs.probability_bin.size)
     if isinstance(optimal_idxs, xr.Dataset):
-        optimal_idxs = optimal_idxs.to_array()
+        optimal_idxs = _to_dataarray(optimal_idxs)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         optimal_idxs = optimal_idxs.where(optimal_idxs, drop=True).probability_bin.values
@@ -1338,7 +1339,7 @@ def roc(
             continuous = True
             # check that o binary
             if isinstance(observations, xr.Dataset):
-                o_check = observations.to_array()
+                o_check = _to_dataarray(observations)
             else:
                 o_check = observations
             if str(o_check.dtype) != "bool":
@@ -1357,7 +1358,7 @@ def roc(
                     raise ValueError(
                         "Only works for `xr.Dataset` with one variable, found"
                         f"{forecasts.data_vars}. Considering looping over `data_vars`"
-                        "or `.to_array()`."
+                        "or `.to_dataarray()`."
                     )
                 f_bin = forecasts[v]
             else:

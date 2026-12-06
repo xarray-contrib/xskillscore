@@ -157,6 +157,17 @@ def histogram(*args, bins=None, bin_names=None, **kwargs):
         return xhist(*args, bins=bins, **kwargs)
 
 
+def _to_dataarray(ds: xr.Dataset) -> xr.DataArray:
+    """Stack the data variables of ``ds`` into one DataArray.
+
+    Uses ``Dataset.to_dataarray`` (xarray >= 2023.12) and falls back to the
+    deprecated ``Dataset.to_array`` on older xarray.
+    """
+    if hasattr(ds, "to_dataarray"):
+        return ds.to_dataarray()
+    return ds.to_array()
+
+
 def _bool_to_int(ds):
     """convert xr.object of dtype bool to int to evade:
     TypeError: numpy boolean subtract, the `-` operator, is not supported"""

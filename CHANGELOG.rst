@@ -53,6 +53,13 @@ Internal Changes
   ``actions/download-artifact@v7``, ``actions/github-script@v8``,
   ``mamba-org/setup-micromamba@v3``) to silence Node.js 20 deprecation warnings.
   `Aaron Spring`_
+- Fixed the weekly upstream-dev CI, which failed while solving its environment
+  because ``ci/dev.yml`` listed ``build``; the conda-forge package is
+  ``python-build``. `Aaron Spring`_
+- Run the ``xskillscore testing`` and ``xskillscore installs`` workflows on pushes
+  to ``main``, not only on pull requests. `Aaron Spring`_
+- Replaced the deprecated ``Dataset.to_array`` with ``Dataset.to_dataarray``,
+  falling back to ``to_array`` on xarray older than 2023.12. `Aaron Spring`_
 
 
 xskillscore v0.0.29 (2026-02-18)
