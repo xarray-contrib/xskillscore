@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import warnings
-from typing import Callable, List, Literal, Optional, Tuple
+from typing import Callable, List, Literal, Optional, Tuple, cast, overload
 
 import numpy as np
 import properscoring
@@ -32,7 +32,7 @@ except ImportError:
 try:
     from numpy import trapezoid
 except ImportError:
-    from numpy import trapz as trapezoid  # type: ignore[attr-defined,no-redef]
+    from numpy import trapz as trapezoid  # ty: ignore[missing-module-member]
 
 __all__ = [
     "brier_score",
@@ -351,7 +351,7 @@ def brier_score(
     member_dim: str = "member",
     fair=False,
     dim: Optional[Dim] = None,
-    weights: Optional[XArray] = None,
+    weights: Optional[xr.DataArray] = None,
     keep_attrs: bool = False,
 ):
     """Calculate Brier score (BS).
@@ -558,7 +558,7 @@ def threshold_brier_score(
     )
     res = res.assign_coords(threshold=threshold)
     if dim is None:  # dont average over threshold dim
-        dim = observations.dims
+        dim = cast(List[str], list(observations.dims))
     if weights is not None:
         return res.weighted(weights).mean(dim, keep_attrs=keep_attrs)
     else:
@@ -588,7 +588,7 @@ def rps(
     category_edges: np.ndarray | XArray | Tuple[XArray, XArray] | None,
     dim: Optional[Dim] = None,
     fair: bool = False,
-    weights: Optional[XArray] = None,
+    weights: Optional[xr.DataArray] = None,
     keep_attrs: bool = False,
     member_dim: str = "member",
     input_distributions: Optional[Literal["c", "p"]] = None,
@@ -883,7 +883,12 @@ def rps(
     # add category_edge as str into coords
     if category_edges is not None:
         res = _assign_rps_category_bounds(res, observations_edges, "observations")
-        res = _assign_rps_category_bounds(res, forecasts_edges, "forecasts")
+        # ty does not narrow forecasts_edges, which is an xarray object by now
+        res = _assign_rps_category_bounds(
+            res,
+            forecasts_edges,  # ty: ignore[invalid-argument-type]
+            "forecasts",
+        )
     if weights is not None:
         res = res.weighted(weights)
     # combine many forecasts-observations pairs
@@ -1087,7 +1092,7 @@ def discrimination(
         bin_names=[FORECAST_PROBABILITY_DIM],
         bin_dim_suffix="",
         dim=dim,
-    ) / (np.logical_not(observations)).sum(dim=dim)
+    ) / (observations == 0).sum(dim=dim)  # same as np.logical_not, typed as xarray
 
     result = xr.concat([hist_event, hist_no_event], dim="event").assign_coords(
         {"event": [True, False]}
@@ -1182,7 +1187,7 @@ def reliability(
 
     # Compute over all dims if dim is None
     if dim is None:
-        dim = list(observations.dims)
+        dim = cast(List[str], list(observations.dims))
 
     dim, _ = _preprocess_dims(dim, observations)
     observations, forecasts, stack_dim, _ = _stack_input_if_needed(
@@ -1255,6 +1260,29 @@ def _auc(fpr, tpr, dim="probability_bin"):
     return area
 
 
+@overload
+def roc(
+    observations: XArray,
+    forecasts: XArray,
+    bin_edges: str | np.ndarray | xr.DataArray = ...,
+    dim: Optional[Dim] = ...,
+    drop_intermediate: bool = ...,
+    *,
+    return_results: Literal["all_as_tuple"],
+) -> Tuple[XArray, XArray, XArray]: ...
+
+
+@overload
+def roc(
+    observations: XArray,
+    forecasts: XArray,
+    bin_edges: str | np.ndarray | xr.DataArray = ...,
+    dim: Optional[Dim] = ...,
+    drop_intermediate: bool = ...,
+    return_results: Literal["area", "all_as_metric_dim"] = ...,
+) -> XArray: ...
+
+
 def roc(
     observations: XArray,
     forecasts: XArray,
@@ -1262,7 +1290,7 @@ def roc(
     dim: Optional[Dim] = None,
     drop_intermediate: bool = False,
     return_results: Literal["area", "all_as_tuple", "all_as_metric_dim"] = "area",
-) -> XArray:
+) -> XArray | Tuple[XArray, XArray, XArray]:
     """Computes the relative operating characteristic for a range of thresholds.
 
     Parameters
@@ -1328,7 +1356,7 @@ def roc(
     """
 
     if dim is None:
-        dim = list(forecasts.dims)
+        dim = cast(List[str], list(forecasts.dims))
     if isinstance(dim, str):
         dim = [dim]
 
@@ -1362,7 +1390,7 @@ def roc(
                 f_bin = forecasts[v]
             else:
                 f_bin = forecasts
-            f_bin = f_bin.stack(ndim=forecasts.dims)
+            f_bin = f_bin.stack(ndim=list(forecasts.dims))
             f_bin = f_bin.sortby(-f_bin)
             bin_edges = np.append(f_bin[0] + 1, f_bin)
             bin_edges = np.unique(bin_edges)  # ensure that in ascending order

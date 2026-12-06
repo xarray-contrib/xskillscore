@@ -159,8 +159,8 @@ def sign_test(
             )
         if observations is not None:
             # Compare the forecasts and observations using metric
-            metric_f1o = metric(observations, forecasts1, dim=dim)  # type: ignore
-            metric_f2o = metric(observations, forecasts2, dim=dim)  # type: ignore
+            metric_f1o = metric(observations, forecasts1, dim=dim)
+            metric_f2o = metric(observations, forecasts2, dim=dim)
         else:
             raise ValueError("observations must be provided when metric is provided")
 
@@ -191,7 +191,7 @@ def sign_test(
     # exceeds alpha
     confidence = st.norm.ppf(1 - alpha / 2) * np.sqrt(N)
     confidence.coords["alpha"] = alpha
-    significantly_different = np.abs(walk) > confidence
+    significantly_different = abs(walk) > confidence
     return significantly_different, walk, confidence
 
 
@@ -333,7 +333,7 @@ def halfwidth_ci_test(
         missing_args = [
             p
             for p, v in params.items()
-            if v.default == inspect._empty and p not in kwargs and p not in ["a", "b"]  # type: ignore
+            if v.default == inspect._empty and p not in kwargs and p not in ["a", "b"]
         ]
         if len(missing_args) > 0:
             msg = f"The following positional arguments for {metric} are missing:\n, ".join(
@@ -365,5 +365,5 @@ def halfwidth_ci_test(
     # half width of the confidence interval
     hwci = (2 * (1 - pearson_r_f1f2)) ** 0.5 * confidence * std / N**0.5
 
-    significantly_different = np.abs(diff) > hwci  # metric difference significant?
+    significantly_different = abs(diff) > hwci  # metric difference significant?
     return significantly_different, diff, hwci

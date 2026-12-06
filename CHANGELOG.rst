@@ -42,6 +42,13 @@ Documentation
 
 Internal Changes
 ~~~~~~~~~~~~~~~~
+- Replaced ``mypy`` with ``ty`` (pinned to 1.2.0) for type checking, in pre-commit
+  and in a new CI job with all dependencies installed. The pre-commit ``mypy`` hook had
+  no ``xarray`` installed, so it treated all xarray objects as ``Any``. Fixed the
+  diagnostics in the library code, among them the return annotation of
+  :py:func:`~xskillscore.roc` (now overloaded on ``return_results``) and the
+  ``weights`` annotation of :py:func:`~xskillscore.brier_score` and
+  :py:func:`~xskillscore.rps`, which need an ``xarray.DataArray``. `Aaron Spring`_
 - Fixed the Read the Docs build, which had been failing since Sphinx 9 was released:
   ``sphinx-autosummary-accessors`` (2025.3.1, latest) calls
   ``Autosummary.create_documenter``, removed in Sphinx 9, so importing it in

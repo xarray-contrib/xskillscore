@@ -55,10 +55,13 @@ ruff check --fix .
 ruff format .
 ```
 
-Type checking:
+Type checking with [ty](https://docs.astral.sh/ty/) (pinned to 1.2.0, configured in `[tool.ty]` of `pyproject.toml`):
 ```bash
-mypy xskillscore
+ty check
 ```
+The pre-commit hook installs only the typed core dependencies (numpy, xarray, dask, pandas, packaging);
+the `typecheck` CI job runs `ty check` with all dependencies. Fix diagnostics rather than ignoring
+them; use `# ty: ignore[<rule>]` only for false positives (e.g. `xr.concat` on `Dataset | DataArray`).
 
 ### Documentation
 

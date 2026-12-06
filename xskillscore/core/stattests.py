@@ -175,7 +175,7 @@ def multipletests(
 
     ret = xr.apply_ufunc(
         _multipletests_numpy,
-        p.stack(s=p.dims),
+        p.stack(s=list(p.dims)),
         input_core_dims=[["s"]],
         vectorize=False,
         output_core_dims=[["s"], ["s"], ["s"], ["s"]],
