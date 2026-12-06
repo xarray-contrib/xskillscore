@@ -55,10 +55,13 @@ ruff check --fix .
 ruff format .
 ```
 
-Type checking:
+Type checking with [ty](https://docs.astral.sh/ty/) (pinned to 1.2.0, configured in `[tool.ty]` of `pyproject.toml`):
 ```bash
-mypy xskillscore
+ty check
 ```
+The pre-commit hook installs only the typed core dependencies (numpy, xarray, dask, pandas, packaging);
+the `typecheck` CI job runs `ty check` with all dependencies. Fix diagnostics rather than ignoring
+them; use `# ty: ignore[<rule>]` only for false positives (e.g. `xr.concat` on `Dataset | DataArray`).
 
 ### Documentation
 
@@ -108,7 +111,7 @@ The `xskillscore/core/` directory contains the main implementation:
 - **utils.py**: Shared utilities for preprocessing dimensions, weights, and broadcasting
 - **np_deterministic.py**: NumPy implementations of deterministic metrics
 - **np_probabilistic.py**: NumPy implementations of probabilistic metrics
-- **types.py**: Type definitions
+- **types.py**: Type definitions; annotate public metrics with the `XArrayT` TypeVar so a DataArray input returns a DataArray
 
 ### Key Design Patterns
 

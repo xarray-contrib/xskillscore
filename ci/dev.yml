@@ -38,5 +38,5 @@ dependencies:
   - pytest-sugar
   - pytest-timeout
   - pytest-xdist
-  - mypy
+  - ty
   - ruff
