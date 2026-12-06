@@ -6,6 +6,7 @@ from scipy.stats.contingency import association
 from sklearn.metrics import confusion_matrix
 
 from xskillscore import Contingency
+from xskillscore.core.utils import _to_dataarray
 
 DIMS = (["time"], ["lon"], ["lat"], "time", ["lon", "lat", "time"])
 CATEGORY_EDGES = [
@@ -136,7 +137,7 @@ def test_cramers_v_dataset_and_dask(observation_3d_int, forecast_3d_int):
 
     assert result["var"].dims == ("lat", "lon")
     assert result["var"].chunks is not None
-    assert ((result >= 0) & (result <= 1)).to_array().all().compute().item()
+    assert _to_dataarray((result >= 0) & (result <= 1)).all().compute().item()
 
 
 def test_cramers_v_ignores_empty_categories():
