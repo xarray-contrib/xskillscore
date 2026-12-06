@@ -24,6 +24,10 @@ Features
   ensemble-size adjusted, unbiased CRPS of Ferro (2014), matching the ``fair``
   keyword of :py:func:`~xskillscore.rps` and :py:func:`~xskillscore.brier_score`.
   (:issue:`461`, :pr:`462`) `Aaron Spring`_
+- Added :py:func:`~xskillscore.crmse`, the centered root mean squared error
+  (RMSE of the anomalies about each input's mean, Taylor 2001), supporting
+  ``dim``, ``weights``, ``skipna`` and ``keep_attrs`` like the other distance
+  metrics. (:issue:`284`, :pr:`480`) `Abderrahmane El Aoudi`_
 - :py:func:`~xskillscore.roc` outputs now carry ``long_name`` attributes
   (``"false positive rate"``, ``"true positive rate"``, ``"area under curve"``, and
   ``"probability bin edge"`` on the ``probability_bin`` coordinate), giving proper
