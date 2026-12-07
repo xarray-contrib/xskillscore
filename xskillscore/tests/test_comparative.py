@@ -430,3 +430,20 @@ def test_halfwidth_ci_test_missing_forecasts_use_paired_samples(a, b):
     )
     for act, exp in zip(actual, expected):
         xr.testing.assert_allclose(act.isel(point), exp)
+
+
+@pytest.mark.parametrize("chunk", [False, True])
+@pytest.mark.parametrize("start", [1, 10])
+def test_halfwidth_ci_test_mismatched_time_raises(start, chunk):
+    """Test halfwidth_ci_test does not intersect differing time coordinates.
+
+    Regression test for https://github.com/xarray-contrib/xskillscore/issues/508
+    """
+    f1 = xr.DataArray([0.0, 1, 0, 1, 0, 1], dims="time", coords={"time": range(6)})
+    f2 = xr.DataArray(
+        [9.0, 11, 10, 9, 10, 12], dims="time", coords={"time": range(start, start + 6)}
+    )
+    if chunk:
+        f1, f2 = f1.chunk(), f2.chunk()
+    with pytest.raises(ValueError):
+        halfwidth_ci_test(f1, f2)

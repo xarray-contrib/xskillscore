@@ -33,8 +33,9 @@ Bug Fixes
 - Fixed :py:func:`~xskillscore.halfwidth_ci_test` returning a ``NaN`` half-width
   and no significant difference when either score is missing at some time steps.
   The score means, variances and correlation now use only time steps where both
-  scores are valid, consistent with the sample size. (:issue:`495`, :pr:`496`)
-  `pranjalbhatia710`_
+  scores are valid, consistent with the sample size. Time coordinates must still
+  match exactly. (:issue:`495`, :issue:`508`, :pr:`496`) `pranjalbhatia710`_ and
+  `CAOShurong`_
 
 Documentation
 ~~~~~~~~~~~~~
@@ -447,6 +448,7 @@ Testing
 
 .. _`Aaron Spring`: https://github.com/aaronspring
 .. _`Andrew Huang`: https://github.com/ahuang11
+.. _`CAOShurong`: https://github.com/CAOShurong
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
 .. _`mcsitter`: https://github.com/mcsitter

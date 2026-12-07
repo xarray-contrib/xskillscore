@@ -6,6 +6,7 @@ from typing import Callable, Literal, Mapping, Optional, Tuple
 
 import numpy as np
 import scipy.stats as st
+import xarray as xr
 
 from . import deterministic as dm
 from .types import Dim, XArray
@@ -350,6 +351,13 @@ def halfwidth_ci_test(
     else:
         msg = "Both `metric` and `observations` arguments must be either None or valid inputs."
         raise ValueError(msg)
+
+    # require identical time coordinates, as before masking was added, so that
+    # mismatched dates raise instead of being silently intersected
+    other_dims = (set(score_f1o.dims) | set(score_f2o.dims)) - {time_dim}
+    score_f1o, score_f2o = xr.align(
+        score_f1o, score_f2o, join="exact", exclude=other_dims, copy=False
+    )
 
     # only use time steps where both scores are valid, so that the means, variances,
     # correlation and sample size are all computed from the same pairs
