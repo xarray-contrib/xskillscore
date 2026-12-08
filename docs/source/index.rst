@@ -34,6 +34,7 @@ You can also install the bleeding edge (pre-release versions) by running:
 **Getting Started**
 
 * :doc:`quick-start`
+* :doc:`geophysical-data`
 
 .. toctree::
     :maxdepth: 1
@@ -41,6 +42,7 @@ You can also install the bleeding edge (pre-release versions) by running:
     :caption: Getting Started
 
     quick-start.ipynb
+    geophysical-data.ipynb
     tabular-data.ipynb
 
 **Help & Reference**
