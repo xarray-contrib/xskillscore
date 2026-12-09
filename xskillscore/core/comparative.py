@@ -2,25 +2,25 @@ from __future__ import annotations
 
 import inspect
 import warnings
-from typing import Callable, Literal, Mapping, Optional, Tuple
+from typing import Callable, Literal, Mapping, Optional, Tuple, cast
 
 import numpy as np
 import scipy.stats as st
 
 from . import deterministic as dm
-from .types import Dim, XArray
+from .types import Dim, XArray, XArrayT
 
 
 def sign_test(
-    forecasts1: XArray,
-    forecasts2: XArray,
-    observations: Optional[XArray] = None,
+    forecasts1: XArrayT,
+    forecasts2: XArrayT,
+    observations: Optional[XArrayT] = None,
     time_dim: str = "time",
     dim: Dim = [],
     alpha: float = 0.05,
     metric: Callable | str | None = None,
     orientation: Literal["negative", "positive"] = "negative",
-) -> Tuple[XArray, XArray, XArray]:
+) -> Tuple[XArrayT, XArrayT, XArrayT]:
     """
     Returns the Delsole and Tippett sign test over the given time dimension.
 
@@ -159,8 +159,8 @@ def sign_test(
             )
         if observations is not None:
             # Compare the forecasts and observations using metric
-            metric_f1o = metric(observations, forecasts1, dim=dim)  # type: ignore
-            metric_f2o = metric(observations, forecasts2, dim=dim)  # type: ignore
+            metric_f1o = metric(observations, forecasts1, dim=dim)
+            metric_f2o = metric(observations, forecasts2, dim=dim)
         else:
             raise ValueError("observations must be provided when metric is provided")
 
@@ -191,8 +191,9 @@ def sign_test(
     # exceeds alpha
     confidence = st.norm.ppf(1 - alpha / 2) * np.sqrt(N)
     confidence.coords["alpha"] = alpha
-    significantly_different = np.abs(walk) > confidence
-    return significantly_different, walk, confidence
+    significantly_different = abs(walk) > confidence
+    # walk has the type of the metric results, i.e. of the inputs
+    return significantly_different, cast(XArrayT, walk), confidence
 
 
 def halfwidth_ci_test(
@@ -356,7 +357,7 @@ def halfwidth_ci_test(
         missing_args = [
             p
             for p, v in params.items()
-            if v.default == inspect._empty and p not in kwargs and p not in ["a", "b"]  # type: ignore
+            if v.default == inspect._empty and p not in kwargs and p not in ["a", "b"]
         ]
         if len(missing_args) > 0:
             msg = f"The following positional arguments for {metric} are missing:\n, ".join(
@@ -388,5 +389,5 @@ def halfwidth_ci_test(
     # half width of the confidence interval
     hwci = (2 * (1 - pearson_r_f1f2)) ** 0.5 * confidence * std / N**0.5
 
-    significantly_different = np.abs(diff) > hwci  # metric difference significant?
+    significantly_different = abs(diff) > hwci  # metric difference significant?
     return significantly_different, diff, hwci

@@ -3,7 +3,7 @@ channels:
   - conda-forge
   - nodefaults
 dependencies:
-  - python >=3.10,<3.14
+  - python >=3.11,<3.15
   - pip >=23.0
   - bottleneck
   - cftime
@@ -21,7 +21,9 @@ dependencies:
   - pre-commit
   - scikit-learn
   - scipy >=1.10
-  - sphinx >=6.0.0
+  # sphinx <9: sphinx-autosummary-accessors 2025.3.1 (latest) calls
+  # Autosummary.create_documenter, removed in Sphinx 9 -> conf.py import fails
+  - sphinx >=6.0.0,<9
   - sphinx-autosummary-accessors
   - sphinx_rtd_theme >=1.0
   - statsmodels

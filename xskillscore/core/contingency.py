@@ -67,6 +67,12 @@ class Contingency:
         exclude the right edge. The last bin includes both edges.
     dim : str, list
         The dimension(s) over which to compute the contingency table
+    keep_attrs : bool, optional
+        Whether to copy attributes from the observations to the contingency table.
+    weights : xarray.DataArray, optional
+        Sample weights broadcast against each pair of observations and forecasts.
+        For example, pass grid-cell area to accumulate area in each category.
+        Use zero weight to exclude a sample.
 
     Returns
     -------
@@ -95,6 +101,13 @@ class Contingency:
         var2                           (observations_category, forecasts_category) int64
 
 
+    >>> obs = xr.DataArray([0, 0, 1], dims="cell")
+    >>> fcst = xr.DataArray([0, 1, 1], dims="cell")
+    >>> area = xr.DataArray([3.0, 1.0, 2.0], dims="cell")
+    >>> edges = np.array([-0.5, 0.5, 1.5])
+    >>> xs.Contingency(obs, fcst, edges, edges, dim="cell", weights=area).accuracy().item()
+    0.8333333333333334
+
     References
     ----------
     http://www.cawcr.gov.au/projects/verification/
@@ -107,6 +120,8 @@ class Contingency:
         observation_category_edges: xr.DataArray | np.ndarray,
         forecast_category_edges: xr.DataArray | np.ndarray,
         dim: Dim,
+        keep_attrs: bool = False,
+        weights: xr.DataArray | None = None,
     ):
         self._observations = observations.copy()
         self._forecasts = forecasts.copy()
@@ -117,7 +132,7 @@ class Contingency:
             if (len(observation_category_edges) - 1 == 2) & (len(forecast_category_edges) - 1 == 2)
             else False
         )
-        self._table = self._get_contingency_table(dim)
+        self._table = self._get_contingency_table(dim, keep_attrs, weights)
 
     @property
     def observations(self):
@@ -143,13 +158,17 @@ class Contingency:
     def table(self):
         return self._table
 
-    def _get_contingency_table(self, dim: Dim) -> XArray:
+    def _get_contingency_table(
+        self, dim: Dim, keep_attrs: bool, weights: xr.DataArray | None
+    ) -> XArray:
         """Build the contingency table
 
         Parameters
         ----------
         dim : str, list
             The dimension(s) over which to compute the contingency table
+        keep_attrs : bool
+            Whether to copy attributes from the observations to the table.
 
         Returns
         -------
@@ -163,6 +182,7 @@ class Contingency:
             bin_names=[OBSERVATIONS_NAME, FORECASTS_NAME],
             dim=dim,
             bin_dim_suffix="_bin",
+            weights=weights,
         )
 
         # Add some coordinates to simplify interpretation/post-processing
@@ -190,6 +210,17 @@ class Contingency:
                 FORECASTS_NAME + "_category_bounds": FORECASTS_NAME + "_category",
             }
         )
+
+        if keep_attrs:
+            table.attrs.update(self.observations.attrs)
+            if isinstance(table, xr.Dataset):
+                for var in table.data_vars:
+                    table[var].attrs.update(self.observations[var].attrs)
+        else:
+            table.attrs.clear()
+            if isinstance(table, xr.Dataset):
+                for var in table.data_vars:
+                    table[var].attrs.clear()
 
         return table
 
@@ -640,6 +671,63 @@ class Contingency:
         N = self._sum_categories("total")
 
         return corr / N
+
+    def cramers_v(self) -> XArray:
+        """Return Cramér's V for a contingency table.
+
+        Cramér's V measures the association between categorical observations
+        and forecasts. It ranges from 0 (no association) to 1 (perfect
+        association).
+
+        .. math::
+            V = \\sqrt{\\frac{\\chi^2}{N \\min(r - 1, c - 1)}}
+
+        where :math:`N` is the number of samples and :math:`r` and :math:`c`
+        are the numbers of non-empty observation and forecast categories,
+        respectively.
+
+        Returns
+        -------
+        xarray.Dataset or xarray.DataArray
+            An array containing Cramér's V.
+
+        See Also
+        --------
+        scipy.stats.contingency.association
+
+        References
+        ----------
+        https://en.wikipedia.org/wiki/Cram%C3%A9r%27s_V
+        """
+        observation_dim = OBSERVATIONS_NAME + "_category"
+        forecast_dim = FORECASTS_NAME + "_category"
+        declared_degrees = min(
+            self.table.sizes[observation_dim] - 1,
+            self.table.sizes[forecast_dim] - 1,
+        )
+        if declared_degrees < 1:
+            raise ValueError("Cramér's V requires at least two observation and forecast categories")
+
+        total = self._sum_categories("total")
+        observation_totals = self.table.sum(dim=forecast_dim, skipna=True)
+        forecast_totals = self.table.sum(dim=observation_dim, skipna=True)
+        expected = observation_totals * forecast_totals / total
+        valid_expected = expected.where(expected > 0)
+        contributions = ((self.table - valid_expected) ** 2 / valid_expected).fillna(0)
+        chi_squared = contributions.sum(
+            dim=(observation_dim, forecast_dim),
+            skipna=True,
+        )
+        category_counts = xr.concat(
+            [
+                (observation_totals > 0).sum(dim=observation_dim),
+                (forecast_totals > 0).sum(dim=forecast_dim),
+            ],
+            dim="contingency_axis",
+        )
+        degrees = category_counts.min(dim="contingency_axis") - 1
+
+        return np.sqrt(chi_squared / (total * degrees)).where(degrees > 0)
 
     def heidke_score(self) -> XArray:
         """Returns the Heidke skill score(s) for a contingency table with K categories

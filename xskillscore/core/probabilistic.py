@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import warnings
-from typing import Callable, List, Literal, Optional, Tuple
+from typing import Callable, List, Literal, Optional, Tuple, cast, overload
 
 import numpy as np
 import properscoring
@@ -10,7 +10,7 @@ import xarray as xr
 
 from .contingency import Contingency, _get_category_bounds
 from .np_probabilistic import _reliability
-from .types import Dim, XArray
+from .types import Dim, XArray, XArrayT
 from .utils import (
     _add_as_coord,
     _bool_to_int,
@@ -20,6 +20,7 @@ from .utils import (
     _keep_nans_masked,
     _preprocess_dims,
     _stack_input_if_needed,
+    _to_dataarray,
     histogram,
 )
 
@@ -32,7 +33,7 @@ except ImportError:
 try:
     from numpy import trapezoid
 except ImportError:
-    from numpy import trapz as trapezoid  # type: ignore[attr-defined,no-redef]
+    from numpy import trapz as trapezoid  # ty: ignore[missing-module-member]
 
 __all__ = [
     "brier_score",
@@ -51,8 +52,8 @@ FORECAST_PROBABILITY_DIM = "forecast_probability"
 
 
 def probabilistic_broadcast(
-    observations: XArray, forecasts: XArray, member_dim: str = "member"
-) -> Tuple[XArray, ...]:
+    observations: XArrayT, forecasts: XArrayT, member_dim: str = "member"
+) -> Tuple[XArrayT, XArrayT]:
     """Broadcast dimension except for member_dim in forecasts."""
     observations = observations.broadcast_like(forecasts.isel({member_dim: 0}, drop=True))
     forecasts = forecasts.broadcast_like(observations)
@@ -60,13 +61,13 @@ def probabilistic_broadcast(
 
 
 def crps_gaussian(
-    observations: XArray,
+    observations: XArrayT,
     mu: XArray | float | int,
     sig: XArray | float | int,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Continuous Ranked Probability Score with a Gaussian distribution.
 
     Parameters
@@ -138,7 +139,7 @@ def crps_gaussian(
 
 
 def crps_quadrature(
-    observations: XArray,
+    observations: XArrayT,
     cdf_or_dist: Callable,
     xmin: Optional[float] = None,
     xmax: Optional[float] = None,
@@ -146,7 +147,7 @@ def crps_quadrature(
     dim: Optional[Dim] = None,
     weights: Optional[bool] = None,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Continuous Ranked Probability Score with numerical integration
     of the normal distribution.
 
@@ -210,16 +211,32 @@ def crps_quadrature(
 
 
 def crps_ensemble(
-    observations: XArray,
-    forecasts: XArray,
+    observations: XArrayT,
+    forecasts: XArrayT,
     member_weights: Optional[XArray] = None,
     issorted: bool = False,
     member_dim: str = "member",
+    fair: bool = False,
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Continuous Ranked Probability Score with the ensemble distribution.
+
+    .. math::
+        CRPS(F, o) = \\frac{1}{M} \\sum_{m=1}^{M} |x_m - o|
+                     - \\frac{1}{2 M^{2}} \\sum_{i=1}^{M} \\sum_{j=1}^{M}
+                       |x_i - x_j|
+
+    The ensemble estimator above is biased for finite ensemble size ``M`` and
+    only converges to the true CRPS as ``M`` goes to infinity. ``fair=True``
+    replaces the denominator of the spread term by :math:`M (M-1)`, which
+    yields the unbiased, ensemble-size independent "fair" CRPS of Ferro (2014):
+
+    .. math::
+        CRPS_{fair}(F, o) = \\frac{1}{M} \\sum_{m=1}^{M} |x_m - o|
+                            - \\frac{1}{2 M (M-1)} \\sum_{i=1}^{M}
+                              \\sum_{j=1}^{M} |x_i - x_j|
 
     Parameters
     ----------
@@ -237,6 +254,10 @@ def crps_ensemble(
         already sorted along `axis`.
     member_dim : str, optional
         Name of ensemble member dimension. By default, 'member'.
+    fair: boolean
+        Apply ensemble member-size adjustment for unbiased, fair metric;
+        see Ferro (2014). Requires at least two members and equally weighted
+        members, i.e. ``member_weights=None``. Defaults to False.
     dim : str or list of str, optional
         Dimension over which to compute mean after computing ``crps_ensemble``.
         Defaults to None implying averaging over all dimensions.
@@ -269,13 +290,35 @@ def crps_ensemble(
     Coordinates:
       * y        (y) int64 24B 0 1 2
 
+    >>> xs.crps_ensemble(observations, forecasts, dim="x", fair=True)
+    <xarray.DataArray (y: 3)> Size: 24B
+    array([0.86487601, 0.26399584, 0.3083712 ])
+    Coordinates:
+      * y        (y) int64 24B 0 1 2
+
     See Also
     --------
     properscoring.crps_ensemble
+
+    References
+    ----------
+    * Ferro, C. A. T. (2014). Fair scores for ensemble forecasts. Quarterly
+      Journal of the Royal Meteorological Society, 140(683), 1917–1923.
+      doi: 10.1002/qj.2270.
     """
     observations, forecasts = probabilistic_broadcast(
         observations, forecasts, member_dim=member_dim
     )
+    if fair:
+        if member_weights is not None:
+            raise ValueError(
+                "fair=True is only defined for equally weighted members, "
+                "found member_weights not None."
+            )
+        if forecasts.sizes[member_dim] < 2:
+            raise ValueError(
+                f"fair=True requires at least 2 members, found {forecasts.sizes[member_dim]}."
+            )
     res = xr.apply_ufunc(
         properscoring.crps_ensemble,
         observations,
@@ -286,6 +329,18 @@ def crps_ensemble(
         output_dtypes=[float],
         keep_attrs=keep_attrs,
     )
+    if fair:  # for ensemble member adjustment, see Ferro 2014
+        with xr.set_options(keep_attrs=keep_attrs):
+            # M counts only non-NaN members, matching properscoring's nan handling
+            M = forecasts.notnull().sum(member_dim)
+            M = M.where(M > 1)  # fair CRPS is undefined for M < 2
+            # cast: ty does not support operators on a TypeVar bound to a union
+            skill = abs(cast(XArray, forecasts) - observations).mean(member_dim)
+            # spread = skill - res = 1 / (2 * M ** 2) * sum_ij |x_i - x_j|
+            # hence: fair = skill - spread * M / (M - 1) = res - spread / (M - 1),
+            # which avoids O(M**2) memory. res stays the left operand so that
+            # keep_attrs takes the attributes of observations, as for fair=False.
+            res = res - (skill - res) / (M - 1)
     if weights is not None:
         return res.weighted(weights).mean(dim, keep_attrs=keep_attrs)
     else:
@@ -293,14 +348,14 @@ def crps_ensemble(
 
 
 def brier_score(
-    observations: XArray,
-    forecasts: XArray,
+    observations: XArrayT | float,
+    forecasts: XArrayT | float,
     member_dim: str = "member",
     fair=False,
     dim: Optional[Dim] = None,
-    weights: Optional[XArray] = None,
+    weights: Optional[xr.DataArray] = None,
     keep_attrs: bool = False,
-):
+) -> XArrayT:
     """Calculate Brier score (BS).
 
     .. math:
@@ -375,7 +430,10 @@ def brier_score(
     """
     with xr.set_options(keep_attrs=keep_attrs):
         if fair:
-            if member_dim not in forecasts.dims:
+            if (
+                not isinstance(forecasts, (xr.Dataset, xr.DataArray))
+                or member_dim not in forecasts.dims
+            ):
                 raise ValueError("need forecast with member dim")
             else:
                 M = forecasts[member_dim].size
@@ -396,21 +454,23 @@ def brier_score(
                 keep_attrs=keep_attrs,
             )
         if weights is not None:
-            return res.weighted(weights).mean(dim)
+            res = res.weighted(weights).mean(dim)
         else:
-            return res.mean(dim)
+            res = res.mean(dim)
+    # Dataset if any input is a Dataset, else DataArray
+    return cast(XArrayT, res)
 
 
 def threshold_brier_score(
-    observations: XArray,
-    forecasts: XArray,
+    observations: XArrayT,
+    forecasts: XArrayT,
     threshold: float | List[float] | XArray,
     issorted: bool = False,
     member_dim: str = "member",
     dim: Optional[Dim] = None,
     weights: Optional[XArray] = None,
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Calculate the Brier scores of an ensemble for exceeding given thresholds.
 
     Parameters
@@ -419,16 +479,17 @@ def threshold_brier_score(
         The observations or set of observations.
     forecasts : xarray.Dataset or xarray.DataArray
         Forecast with required member dimension ``member_dim``.
-    threshold : scalar or 1d scalar
-        Threshold values at which to calculate exceedence Brier scores.
+    threshold : int, float, list of float or xarray.DataArray
+        Thresholds for the exceedance events. For a DataArray, supply sorted
+        values along a single dimension named ``threshold``.
     issorted : bool, optional
         Optimization flag to indicate that the elements of `ensemble` are
         already sorted along `axis`.
     member_dim : str, optional
         Name of ensemble member dimension. By default, 'member'.
     dim : str or list of str, optional
-        Dimension over which to compute mean after computing ``threshold_brier_score``.
-        Defaults to None implying averaging over all dimensions.
+        Dimensions over which to average the scores. By default, all observation
+        dimensions are averaged. Pass ``dim=[]`` to keep the score for each observation.
     weights : xr.DataArray with dimensions from dim, optional
         Weights for `weighted.mean(dim)`. Defaults to None, such that no weighting is
         applied.
@@ -439,26 +500,23 @@ def threshold_brier_score(
     Returns
     -------
     xarray.Dataset or xarray.DataArray
-        (If ``threshold`` is a scalar, the result will have the same shape as
-        observations. Otherwise, it will have an additional final dimension
-        corresponding to the threshold levels. Not implemented yet.)
+        A scalar threshold gives a scalar ``threshold`` coordinate. A list or
+        DataArray of thresholds gives a ``threshold`` dimension unless that
+        dimension is explicitly averaged.
 
     Examples
     --------
-    >>> observations = xr.DataArray(
-    ...     np.random.normal(size=(3, 3)),
-    ...     coords=[("x", np.arange(3)), ("y", np.arange(3))],
-    ... )
-    >>> forecasts = xr.DataArray(
-    ...     np.random.normal(size=(3, 3, 3)),
-    ...     coords=[("x", np.arange(3)), ("y", np.arange(3)), ("member", np.arange(3))],
-    ... )
-    >>> threshold = [0.2, 0.5, 0.8]
-    >>> xs.threshold_brier_score(observations, forecasts, threshold)
-    <xarray.DataArray (threshold: 3)> Size: 24B
-    array([0.27160494, 0.34567901, 0.18518519])
+    >>> observations = xr.DataArray([0, 2], dims="time")
+    >>> forecasts = xr.DataArray([[0, 1], [0, 0]], dims=("time", "member"))
+    >>> weights = xr.DataArray([1, 3], dims="time")
+    >>> xs.threshold_brier_score(observations, forecasts, [0.5, 1.5], weights=weights)
+    <xarray.DataArray (threshold: 2)> Size: 16B
+    array([0.8125, 0.75  ])
     Coordinates:
-      * threshold  (threshold) float64 24B 0.2 0.5 0.8
+      * threshold  (threshold) float64 16B 0.5 1.5
+
+    >>> xs.threshold_brier_score(observations, forecasts, 0.5, dim=[]).values.tolist()
+    [0.25, 1.0]
 
     See Also
     --------
@@ -505,7 +563,7 @@ def threshold_brier_score(
     )
     res = res.assign_coords(threshold=threshold)
     if dim is None:  # dont average over threshold dim
-        dim = observations.dims
+        dim = cast(List[str], list(observations.dims))
     if weights is not None:
         return res.weighted(weights).mean(dim, keep_attrs=keep_attrs)
     else:
@@ -530,16 +588,16 @@ def _assign_rps_category_bounds(
 
 
 def rps(
-    observations: XArray,
-    forecasts: XArray,
+    observations: XArrayT,
+    forecasts: XArrayT,
     category_edges: np.ndarray | XArray | Tuple[XArray, XArray] | None,
     dim: Optional[Dim] = None,
     fair: bool = False,
-    weights: Optional[XArray] = None,
+    weights: Optional[xr.DataArray] = None,
     keep_attrs: bool = False,
     member_dim: str = "member",
     input_distributions: Optional[Literal["c", "p"]] = None,
-) -> XArray:
+) -> XArrayT:
     """Calculate Ranked Probability Score.
 
      .. math::
@@ -830,7 +888,12 @@ def rps(
     # add category_edge as str into coords
     if category_edges is not None:
         res = _assign_rps_category_bounds(res, observations_edges, "observations")
-        res = _assign_rps_category_bounds(res, forecasts_edges, "forecasts")
+        # ty does not narrow forecasts_edges, which is an xarray object by now
+        res = _assign_rps_category_bounds(
+            res,
+            forecasts_edges,  # ty: ignore[invalid-argument-type]
+            "forecasts",
+        )
     if weights is not None:
         res = res.weighted(weights)
     # combine many forecasts-observations pairs
@@ -849,13 +912,13 @@ def rps(
 
 
 def rank_histogram(
-    observations: XArray,
-    forecasts: XArray,
+    observations: XArrayT,
+    forecasts: XArrayT,
     dim: Optional[Dim] = None,
     member_dim: str = "member",
     random_for_tied: bool = True,
     keep_attrs: bool = True,
-) -> XArray:
+) -> XArrayT:
     """Returns the rank histogram (Talagrand diagram) along the specified dimensions.
 
     Parameters
@@ -954,11 +1017,12 @@ def rank_histogram(
 
 
 def discrimination(
-    observations: XArray,
-    forecasts: XArray,
+    observations: XArrayT,
+    forecasts: XArrayT,
     dim: Optional[Dim] = None,
     probability_bin_edges: xr.DataArray | np.ndarray = np.linspace(0, 1, 6),
-) -> XArray:
+    keep_attrs: bool = False,
+) -> XArrayT:
     """Returns the data required to construct the discrimination diagram for an event;
        the histogram of forecasts likelihood when observations indicate an event has
        occurred and has not occurred.
@@ -979,6 +1043,8 @@ def discrimination(
         all but the last (righthand-most) bin include the left edge and exclude the \
         right edge. The last bin includes both edges. Defaults to 6 equally spaced \
         edges between 0 and 1
+    keep_attrs : bool, optional
+        Whether to copy attributes from the first argument to the output.
 
     Returns
     -------
@@ -1031,7 +1097,7 @@ def discrimination(
         bin_names=[FORECAST_PROBABILITY_DIM],
         bin_dim_suffix="",
         dim=dim,
-    ) / (np.logical_not(observations)).sum(dim=dim)
+    ) / (observations == 0).sum(dim=dim)  # same as np.logical_not, typed as xarray
 
     result = xr.concat([hist_event, hist_no_event], dim="event").assign_coords(
         {"event": [True, False]}
@@ -1041,26 +1107,34 @@ def discrimination(
 
     # Reconstruct to ensure coordinate order, but preserve Dataset vs DataArray type
     if isinstance(result, xr.DataArray):
-        return xr.DataArray(
+        result = xr.DataArray(
             result.data,  # Use .data instead of .values to preserve dask arrays
             dims=result.dims,
             coords={
                 "event": result.coords["event"],
                 FORECAST_PROBABILITY_DIM: result.coords[FORECAST_PROBABILITY_DIM],
             },
+            attrs=observations.attrs if keep_attrs else None,
         )
+    elif keep_attrs:
+        result.attrs.update(observations.attrs)
+        for var in result.data_vars:
+            result[var].attrs.update(observations[var].attrs)
     else:
-        # For Dataset, reconstruct each data variable
-        return result
+        result.attrs.clear()
+        for var in result.data_vars:
+            result[var].attrs.clear()
+    # DataArray for DataArray inputs, Dataset for Dataset inputs
+    return cast(XArrayT, result)
 
 
 def reliability(
-    observations: XArray,
-    forecasts: XArray,
+    observations: XArrayT,
+    forecasts: XArrayT,
     dim: Optional[Dim] = None,
     probability_bin_edges: xr.DataArray | np.ndarray = np.linspace(0, 1, 6),
     keep_attrs: bool = False,
-) -> XArray:
+) -> XArrayT:
     """Returns the data required to construct the reliability diagram for an event;
         the relative frequencies of occurrence of an event
         for a range of forecast probability bins
@@ -1119,7 +1193,7 @@ def reliability(
 
     # Compute over all dims if dim is None
     if dim is None:
-        dim = list(observations.dims)
+        dim = cast(List[str], list(observations.dims))
 
     dim, _ = _preprocess_dims(dim, observations)
     observations, forecasts, stack_dim, _ = _stack_input_if_needed(
@@ -1165,7 +1239,7 @@ def _drop_intermediate(fpr, tpr):
     ).compute()
     optimal_idxs["probability_bin"] = np.arange(optimal_idxs.probability_bin.size)
     if isinstance(optimal_idxs, xr.Dataset):
-        optimal_idxs = optimal_idxs.to_array()
+        optimal_idxs = _to_dataarray(optimal_idxs)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         optimal_idxs = optimal_idxs.where(optimal_idxs, drop=True).probability_bin.values
@@ -1174,9 +1248,26 @@ def _drop_intermediate(fpr, tpr):
     return fpr, tpr
 
 
+def _assign_long_name(x, long_name):
+    """Assign ``long_name`` to a DataArray or to each data variable of a Dataset,
+    and give the ``probability_bin`` coordinate a ``long_name`` if present."""
+    x = x.copy()
+    if isinstance(x, xr.Dataset):
+        for v in x.data_vars:
+            x[v].attrs["long_name"] = long_name
+    else:
+        x.attrs["long_name"] = long_name
+    if "probability_bin" in x.coords:
+        x["probability_bin"].attrs["long_name"] = "probability bin edge"
+    return x
+
+
 def _auc(fpr, tpr, dim="probability_bin"):
     """Get area under the curve with trapez method."""
-    # reverse tpr, fpr to fpr, tpr, see numpy.trapz(y, x=None)
+    # reverse tpr, fpr to fpr, tpr, see numpy.trapezoid(y, x=None)
+    # dask="parallelized": dask arrays do not implement numpy.trapezoid, so
+    # dask="allowed" fell back to numpy with a FutureWarning. `dim` is small
+    # (probability bins) but split over several chunks after padding in `roc`.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         area = xr.apply_ufunc(
@@ -1184,12 +1275,37 @@ def _auc(fpr, tpr, dim="probability_bin"):
             tpr,
             fpr,
             input_core_dims=[[dim], [dim]],
-            dask="allowed",
+            dask="parallelized",
+            output_dtypes=[float],
+            dask_gufunc_kwargs={"allow_rechunk": True},
         )
     area = abs(area)
     if (area > 1).any():
         area = area.clip(0, 1)  # allow only values between 0 and 1
     return area
+
+
+@overload
+def roc(
+    observations: XArrayT,
+    forecasts: XArrayT,
+    bin_edges: str | np.ndarray | xr.DataArray = ...,
+    dim: Optional[Dim] = ...,
+    drop_intermediate: bool = ...,
+    *,
+    return_results: Literal["all_as_tuple"],
+) -> Tuple[XArrayT, XArrayT, XArrayT]: ...
+
+
+@overload
+def roc(
+    observations: XArrayT,
+    forecasts: XArrayT,
+    bin_edges: str | np.ndarray | xr.DataArray = ...,
+    dim: Optional[Dim] = ...,
+    drop_intermediate: bool = ...,
+    return_results: Literal["area", "all_as_metric_dim"] = ...,
+) -> XArrayT: ...
 
 
 def roc(
@@ -1199,7 +1315,7 @@ def roc(
     dim: Optional[Dim] = None,
     drop_intermediate: bool = False,
     return_results: Literal["area", "all_as_tuple", "all_as_metric_dim"] = "area",
-) -> XArray:
+) -> XArray | Tuple[XArray, XArray, XArray]:
     """Computes the relative operating characteristic for a range of thresholds.
 
     Parameters
@@ -1244,6 +1360,8 @@ def roc(
         reduced by dimensions ``dim``, see ``return_results`` parameter.
         ``true positive rate`` and ``false positive rate`` contain
         ``probability_bin`` dimension with ascending ``bin_edges`` as coordinates.
+        Each output carries a ``long_name`` attribute (``"false positive rate"``,
+        ``"true positive rate"``, ``"area under curve"``), e.g. for plot labels.
 
     Examples
     --------
@@ -1253,6 +1371,8 @@ def roc(
     >>> xs.roc(o, f, category_edges, dim=["time"])
     <xarray.DataArray 'histogram_observations_forecasts' ()> Size: 8B
     array(1.)
+    Attributes:
+        long_name:  area under curve
 
     See also
     --------
@@ -1265,7 +1385,7 @@ def roc(
     """
 
     if dim is None:
-        dim = list(forecasts.dims)
+        dim = cast(List[str], list(forecasts.dims))
     if isinstance(dim, str):
         dim = [dim]
 
@@ -1275,7 +1395,7 @@ def roc(
             continuous = True
             # check that o binary
             if isinstance(observations, xr.Dataset):
-                o_check = observations.to_array()
+                o_check = _to_dataarray(observations)
             else:
                 o_check = observations
             if str(o_check.dtype) != "bool":
@@ -1294,12 +1414,12 @@ def roc(
                     raise ValueError(
                         "Only works for `xr.Dataset` with one variable, found"
                         f"{forecasts.data_vars}. Considering looping over `data_vars`"
-                        "or `.to_array()`."
+                        "or `.to_dataarray()`."
                     )
                 f_bin = forecasts[v]
             else:
                 f_bin = forecasts
-            f_bin = f_bin.stack(ndim=forecasts.dims)
+            f_bin = f_bin.stack(ndim=list(forecasts.dims))
             f_bin = f_bin.sortby(-f_bin)
             bin_edges = np.append(f_bin[0] + 1, f_bin)
             bin_edges = np.unique(bin_edges)  # ensure that in ascending order
@@ -1310,6 +1430,11 @@ def roc(
 
     # loop over each bin_edge and get true positive rate and false positive rate
     # from contingency
+    if continuous:
+        # observations are binary (0/1); categorise them with a fixed split at 0.5
+        # rather than the forecast-derived threshold ``i`` (which may lie outside
+        # the [0, 1] range of the observations). See GH #442.
+        observation_category_edges = np.array([-np.inf, 0.5, np.inf])
     tpr_list, fpr_list = [], []
     for i in bin_edges:
         dichotomous_category_edges = np.array(
@@ -1318,7 +1443,7 @@ def roc(
         dichotomous_contingency = Contingency(
             observations,
             forecasts,
-            dichotomous_category_edges,
+            observation_category_edges if continuous else dichotomous_category_edges,
             dichotomous_category_edges,
             dim=dim,
         )
@@ -1371,6 +1496,11 @@ def roc(
     tpr = _keep_masked(tpr, forecasts, dim=dim)
     area = _keep_masked(area, forecasts, dim=dim)
 
+    # assign long_name attrs, e.g. for axis labels when plotting (GH #240)
+    fpr = _assign_long_name(fpr, "false positive rate")
+    tpr = _assign_long_name(tpr, "true positive rate")
+    area = _assign_long_name(area, "area under curve")
+
     if return_results == "area":
         return area
     elif return_results == "all_as_metric_dim":
@@ -1380,6 +1510,7 @@ def roc(
             "true positive rate",
             "area under curve",
         ]
+        results = _assign_long_name(results, "relative operating characteristic")
         return results
     elif return_results == "all_as_tuple":
         return fpr, tpr, area
