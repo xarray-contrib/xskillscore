@@ -38,6 +38,7 @@ accel = ["bottleneck", "numba >=0.57"]
 test = [
     "xskillscore[accel]",
     "cftime",
+    "hypothesis",
     "matplotlib",
     "packaging",
     "pre-commit",
@@ -109,9 +110,22 @@ lint.select = [
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 
-[tool.mypy]
-ignore_missing_imports = true
-follow_imports = "silent"
+[tool.ty.src]
+exclude = ["asv_bench/", "docs/"]
+
+[tool.ty.analysis]
+# Not installed in the pre-commit hook environment; the CI ty job installs them.
+allowed-unresolved-imports = [
+  "bottleneck.**",
+  "hypothesis.**",
+  "numba.**",
+  "properscoring.**",
+  "pytest.**",
+  "scipy.**",
+  "sklearn.**",
+  "statsmodels.**",
+  "xhistogram.**",
+]
 
 [tool.black]
 target-version = ["py311", "py312", "py313", "py314"]

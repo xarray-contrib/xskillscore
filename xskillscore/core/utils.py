@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Tuple, cast
 
 import numpy as np
 import xarray as xr
@@ -19,7 +19,7 @@ def _preprocess_dims(dim: Dim | None, a: XArray) -> Tuple[List[str], Tuple[int, 
         The dimension(s) to apply the function along.
     """
     if dim is None:
-        dim = list(a.dims)
+        dim = cast(List[str], list(a.dims))
     elif isinstance(dim, str):
         dim = [dim]
     axis = tuple(range(-1, -len(dim) - 1, -1))
@@ -78,7 +78,7 @@ def _preprocess_weights(a, dim, new_dim, weights):
         One of the arrays over which the function will be applied.
     dim : str, list
         The original dimension(s) to apply the function along.
-    new_dim : str
+    new_dim : str, list
         The newly named dimension after running ``_preprocess_dims``
     weights : xarray.Dataset or xarray.DataArray or None
         Weights to apply to function, matching the dimension size of
@@ -91,7 +91,8 @@ def _preprocess_weights(a, dim, new_dim, weights):
         weights = weights / weights.max()
         # Check that the weights array has the same size
         # dimension(s) as those being applied over.
-        drop_dims = {k: 0 for k in a.dims if k not in new_dim}
+        weight_dims = [new_dim] if isinstance(new_dim, str) else new_dim
+        drop_dims = {k: 0 for k in a.dims if k not in weight_dims}
         if dict(weights.sizes) != dict(a.isel(drop_dims).sizes):
             raise ValueError(
                 f"weights dimension(s) {dim} of size {dict(weights.sizes)} "
@@ -129,6 +130,8 @@ def histogram(*args, bins=None, bin_names=None, **kwargs):
     if "dim" in kwargs:
         if isinstance(kwargs["dim"], str):
             kwargs["dim"] = [kwargs["dim"]]
+    if bins is None:
+        raise ValueError("bins must be provided")
     for bin in bins:
         assert isinstance(bin, np.ndarray), f"all bins must be numpy arrays, found {type(bin)}"
 
@@ -155,6 +158,20 @@ def histogram(*args, bins=None, bin_names=None, **kwargs):
         if bin_names:
             args = (arg.rename(bin_names[i]) for i, arg in enumerate(args))
         return xhist(*args, bins=bins, **kwargs)
+
+
+def _to_dataarray(ds: XArray) -> xr.DataArray:
+    """Stack the data variables of ``ds`` into one DataArray.
+
+    A DataArray is returned unchanged. Uses ``Dataset.to_dataarray``
+    (xarray >= 2023.12) and falls back to the deprecated ``Dataset.to_array``
+    on older xarray.
+    """
+    if isinstance(ds, xr.DataArray):
+        return ds
+    if hasattr(ds, "to_dataarray"):
+        return ds.to_dataarray()
+    return ds.to_array()
 
 
 def _bool_to_int(ds):
