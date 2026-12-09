@@ -11,6 +11,7 @@ except ImportError:
 
 
 __all__ = [
+    "_crmse",
     "_effective_sample_size",
     "_linslope",
     "_mae",
@@ -88,7 +89,30 @@ def _check_weights(weights):
         return weights
 
 
+def _is_constant(x, axis, skipna):
+    """Return a boolean mask, with ``axis`` kept as length 1, that is True
+    where all (non-NaN if ``skipna``) values of ``x`` along ``axis`` are equal.
+
+    Slices that contain NaN (without ``skipna``), are all-NaN or are empty are
+    reported as not constant; their metrics are NaN through the normal path.
+    """
+    if x.shape[axis] == 0:
+        return np.zeros_like(np.take(x, [0], axis=axis, mode="clip"), dtype=bool)
+    minfunc, maxfunc = (np.nanmin, np.nanmax) if skipna else (np.min, np.max)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return minfunc(x, axis=axis, keepdims=True) == maxfunc(x, axis=axis, keepdims=True)
+
+
 def __compute_anomalies(a, b, weights, axis, skipna):
+    """Anomalies of ``a`` and ``b`` from their (weighted) means along ``axis``.
+
+    The mean of a constant float series is not always exactly that constant,
+    so its anomalies would be rounding noise (~1e-14) instead of zero. That
+    noise turns into spurious correlations of +/-1 and huge r2 values, and the
+    result depends on the summation order (e.g. numpy vs dask). Anomalies of
+    constant slices are therefore set to exactly zero.
+    """
     sumfunc, meanfunc = _get_numpy_funcs(skipna)
     # Only do weighted sums if there are weights. Cannot have a
     # single generic function with weights of all ones, because
@@ -102,6 +126,9 @@ def __compute_anomalies(a, b, weights, axis, skipna):
             ma = meanfunc(a, axis=axis)
             mb = meanfunc(b, axis=axis)
     am, bm = a - ma, b - mb
+    # keep NaNs (skipna) in place, only replace finite rounding noise
+    am = np.where(_is_constant(a, axis, skipna) & ~np.isnan(am), 0, am)
+    bm = np.where(_is_constant(b, axis, skipna) & ~np.isnan(bm), 0, bm)
     return am, bm
 
 
@@ -605,6 +632,52 @@ def _rmse(a, b, weights, axis, skipna):
     squared_error = (a - b) ** 2
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
+        if weights is not None:
+            mean_squared_error = sumfunc(squared_error * weights, axis=axis) / sumfunc(
+                weights, axis=axis
+            )
+        else:
+            mean_squared_error = meanfunc(squared_error, axis=axis)
+    res = np.sqrt(mean_squared_error)
+    return res
+
+
+def _crmse(a, b, weights, axis, skipna):
+    """Centered Root Mean Squared Error.
+
+    Parameters
+    ----------
+    a : ndarray
+        Input array.
+    b : ndarray
+        Input array.
+    axis : int or tuple of ints
+        The axis to apply the crmse along.
+    weights : ndarray
+        Input array of weights for a and b.
+    skipna : bool
+        If True, skip NaNs when computing function.
+
+    Returns
+    -------
+    res : ndarray
+        Centered Root Mean Squared Error.
+    """
+    sumfunc, meanfunc = _get_numpy_funcs(skipna)
+    if skipna:
+        a, b, weights = _match_nans(a, b, weights)
+    weights = _check_weights(weights)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        if weights is not None:
+            sum_weights = sumfunc(weights, axis=axis, keepdims=True)
+            ma = sumfunc(a * weights, axis=axis, keepdims=True) / sum_weights
+            mb = sumfunc(b * weights, axis=axis, keepdims=True) / sum_weights
+        else:
+            ma = meanfunc(a, axis=axis, keepdims=True)
+            mb = meanfunc(b, axis=axis, keepdims=True)
+        squared_error = ((a - ma) - (b - mb)) ** 2
         if weights is not None:
             mean_squared_error = sumfunc(squared_error * weights, axis=axis) / sumfunc(
                 weights, axis=axis

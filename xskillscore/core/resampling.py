@@ -1,13 +1,19 @@
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, Dict, List, Literal, Optional, TypedDict
 
 import numpy as np
 import xarray as xr
 
 from .types import XArray
 
-CONCAT_KWARGS = {"coords": "minimal", "compat": "override"}
+
+class _ConcatKwargs(TypedDict):
+    coords: Literal["minimal"]
+    compat: Literal["override"]
+
+
+CONCAT_KWARGS: _ConcatKwargs = {"coords": "minimal", "compat": "override"}
 
 
 def _gen_idx(
@@ -123,7 +129,10 @@ def resample_iterations(
     for i in np.arange(iterations):
         idx = idx_da.sel(iteration=i).data
         forecast_smp_list.append(forecast.isel({dim: idx}).assign_coords({dim: new_dim}))
-    forecast_smp = xr.concat(forecast_smp_list, dim="iteration", **CONCAT_KWARGS)
+    # ty: xr.concat has no overload for a list of Dataset | DataArray
+    forecast_smp = xr.concat(  # ty: ignore[no-matching-overload]
+        forecast_smp_list, dim="iteration", **CONCAT_KWARGS
+    )
     forecast_smp["iteration"] = np.arange(iterations)
     if dim not in forecast.coords:
         del forecast_smp.coords[dim]
@@ -201,7 +210,7 @@ def resample_iterations_idx(
       245–272. https://doi.org/10/f4jjvf
     """
     if dim not in forecast.coords:
-        forecast.coords[dim] = np.arange(0, forecast[dim].size)
+        forecast = forecast.assign_coords({dim: np.arange(0, forecast[dim].size)})
         dim_coord_set = True
     else:
         dim_coord_set = False
@@ -212,16 +221,19 @@ def resample_iterations_idx(
     def select_bootstrap_indices_ufunc(x, idx):
         """Selects multi-level indices ``idx`` from xarray object ``x`` for all
         iterations."""
-        # `apply_ufunc` sometimes adds a singleton dimension on the end, so we squeeze
-        # it out here. This leverages multi-level indexing from numpy, so we can
+        # Remove only the trailing iteration broadcast axis added by `apply_ufunc`.
+        # Other singleton axes can be legitimate Dask chunks and must be preserved.
+        # This leverages multi-level indexing from numpy, so we can
         # select a different set of, e.g., ensemble members for each iteration and
         # construct one large DataArray with ``iterations`` as a dimension.
-        return np.moveaxis(x.squeeze()[idx.squeeze().transpose()], 0, -1)
+        return np.moveaxis(x[..., 0][idx.squeeze().transpose()], 0, -1)
 
     # generate random indices to select from
     idx_da = _gen_idx(forecast, dim, iterations, select_dim_items, replace, new_dim)
     # select those indices in one go
-    transpose_kwargs = {"transpose_coords": False} if isinstance(forecast, xr.DataArray) else {}
+    transpose_kwargs: Dict[str, Any] = (
+        {"transpose_coords": False} if isinstance(forecast, xr.DataArray) else {}
+    )
     # bug fix if singleton dimension
     singleton_dims = []
     for d in forecast.dims:
