@@ -2,6 +2,9 @@
 # See "Writing benchmarks" in the asv docs for more information.
 
 
+import numpy as np
+import xarray as xr
+
 from xskillscore import mae, mse, pearson_r, pearson_r_p_value, rmse
 
 from . import Generate, parameterized, requires_dask
@@ -53,3 +56,30 @@ class Compute_large_dask(Compute_large):
             large_lon_lat,
             chunks={"lon": large_lon_lat_chunksize},
         )
+
+
+class UnweightedRMSE:
+    """Compute RMSE on a time series and a grid with different reduction chunks."""
+
+    params = ([1, 64], ["eager", "single", "split"])
+    param_names = ["grid_size", "reduction_chunks"]
+
+    def setup(self, grid_size, reduction_chunks):
+        sizes = {"time": 128}
+        if grid_size > 1:
+            sizes.update(lat=grid_size, lon=grid_size)
+        rng = np.random.default_rng(0)
+        self.inputs = xr.Dataset(
+            {
+                name: (tuple(sizes), rng.normal(size=tuple(sizes.values())))
+                for name in ("obs", "fcst")
+            }
+        )
+        if reduction_chunks != "eager":
+            requires_dask()
+            chunks = {dim: 32 for dim in sizes}
+            chunks["time"] = -1 if reduction_chunks == "single" else 16
+            self.inputs = self.inputs.chunk(chunks)
+
+    def time_rmse(self, grid_size, reduction_chunks):
+        rmse(self.inputs.obs, self.inputs.fcst, dim="time").compute()

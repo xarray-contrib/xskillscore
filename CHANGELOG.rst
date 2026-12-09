@@ -16,6 +16,8 @@ Breaking Changes
 
 Features
 ~~~~~~~~
+- Unweighted :py:func:`~xskillscore.rmse` can now reduce dimensions split across Dask
+  chunks. (:issue:`207`, :issue:`315`) `Boulea7`_
 - Add sample weights to :py:class:`xskillscore.Contingency` for area-weighted categorical
   forecast verification. (:issue:`411`, :pr:`487`) `bingdongni`_
 - Added :py:meth:`xskillscore.Contingency.cramers_v` for measuring association
@@ -504,6 +506,7 @@ Testing
 .. _`Aaron Spring`: https://github.com/aaronspring
 .. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
+.. _`Boulea7`: https://github.com/Boulea7
 .. _`bingdongni`: https://github.com/bingdongni
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
