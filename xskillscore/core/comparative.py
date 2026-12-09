@@ -6,6 +6,7 @@ from typing import Callable, Literal, Mapping, Optional, Tuple, cast
 
 import numpy as np
 import scipy.stats as st
+import xarray as xr
 
 from . import deterministic as dm
 from .types import Dim, XArray, XArrayT
@@ -375,13 +376,25 @@ def halfwidth_ci_test(
         msg = "Both `metric` and `observations` arguments must be either None or valid inputs."
         raise ValueError(msg)
 
-    pearson_r_f1f2 = dm.pearson_r(score_f1o, score_f2o, dim=time_dim)
+    # require identical time coordinates, as before masking was added, so that
+    # mismatched dates raise instead of being silently intersected
+    other_dims = (set(score_f1o.dims) | set(score_f2o.dims)) - {time_dim}
+    score_f1o, score_f2o = xr.align(
+        score_f1o, score_f2o, join="exact", exclude=other_dims, copy=False
+    )
+
+    # only use time steps where both scores are valid, so that the means, variances,
+    # correlation and sample size are all computed from the same pairs
+    notnan = score_f1o.notnull() & score_f2o.notnull()
+    score_f1o = score_f1o.where(notnan)
+    score_f2o = score_f2o.where(notnan)
+
+    pearson_r_f1f2 = dm.pearson_r(score_f1o, score_f2o, dim=time_dim, skipna=True)
 
     # diff metric
     diff = score_f2o.mean(time_dim) - score_f1o.mean(time_dim)
 
-    notnan = 1 * (score_f1o.notnull() & score_f2o.notnull())
-    N = notnan.sum(time_dim)
+    N = (1 * notnan).sum(time_dim)
     # average variances and take square root instead of averaging standard deviations
     std = ((score_f1o.var(time_dim) + score_f2o.var(time_dim)) * 0.5) ** 0.5
 
