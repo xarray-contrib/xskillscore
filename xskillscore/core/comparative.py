@@ -223,6 +223,15 @@ def halfwidth_ci_test(
         Source: NIST/SEMATECH e-Handbook of Statistical Methods.
         https://www.itl.nist.gov/div898/handbook/prc/section1/prc14.htm
 
+    .. note::
+        The sign of the returned difference follows the argument convention of the
+        selected metric, which is called as ``metric(observations, forecast)``. For
+        example, ``me(a, b)`` computes the mean of ``a - b``, so ``metric="me"``
+        returns ``me(observations, forecasts2) - me(observations, forecasts1)``.
+        This has the opposite sign from a forecast-minus-observation convention.
+        The sign does not affect ``significantly_different``, which compares the
+        absolute difference with the confidence-interval half-width.
+
     Parameters
     ----------
     forecasts1 : xarray.Dataset or xarray.DataArray
@@ -230,8 +239,9 @@ def halfwidth_ci_test(
     forecasts2 : xarray.Dataset or xarray.DataArray
         second forecast to be compared to the observations.
     observations : xarray.Dataset or xarray.DataArray, optional
-        observations to be compared to both forecasts. if None, assumes that arguments
-        forecasts1 and forecasts2 are already MAEs. Defaults to None.
+        Observations to compare with both forecasts. If None, leave ``metric`` unset and
+        pass precomputed scores as ``forecasts1`` and ``forecasts2``, retaining ``time_dim``.
+        Defaults to None.
     metric : str, optional
         Name of distance metric function to be used for computing the error between
         forecasts and observation. It can be any of the xskillscore distance metric
@@ -289,6 +299,19 @@ def halfwidth_ci_test(
     >>> significantly_different
     <xarray.DataArray ()> Size: 1B
     array(True)
+
+    To use forecast minus observation rather than the built-in mean-error convention,
+    pass precomputed errors without specifying ``metric`` or ``observations``.
+
+    >>> obs = xr.DataArray([10.0, 11.0, 12.0, 13.0], dims="time")
+    >>> f1 = xr.DataArray([10.0, 12.0, 11.0, 13.0], dims="time")
+    >>> f2 = xr.DataArray([12.0, 13.0, 15.0, 14.0], dims="time")
+    >>> _, diff, _ = xs.halfwidth_ci_test(f1 - obs, f2 - obs)
+    >>> diff.item()
+    2.0
+    >>> _, diff, _ = xs.halfwidth_ci_test(f1, f2, obs, metric="me")
+    >>> diff.item()
+    -2.0
 
     References
     ----------
