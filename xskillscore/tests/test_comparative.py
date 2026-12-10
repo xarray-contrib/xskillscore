@@ -403,7 +403,7 @@ def test_halfwidth_ci_test_missing_scores_use_paired_samples(input):
         )
     assert np.isfinite(hwci)
     assert significantly_different
-    np.testing.assert_allclose(diff, 29 / 3)
+    xr.testing.assert_allclose(diff, xr.DataArray(29 / 3))
 
 
 def test_halfwidth_ci_test_missing_forecasts_use_paired_samples(a, b):
