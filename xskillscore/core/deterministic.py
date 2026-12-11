@@ -932,6 +932,7 @@ def rmse(
     dim : str, list
         The dimension(s) to apply the rmse along. Note that this dimension will
         be reduced as a result. Defaults to None reducing all dimensions.
+        Unweighted RMSE can reduce dimensions spanning multiple Dask chunks.
     weights : xarray.Dataset or xarray.DataArray or None
         Weights matching dimensions of ``dim`` to apply during the function.
     skipna : bool
@@ -978,7 +979,7 @@ def rmse(
         weights,
         input_core_dims=input_core_dims,
         kwargs={"axis": axis, "skipna": skipna},
-        dask="parallelized",
+        dask="allowed" if weights is None else "parallelized",
         output_dtypes=[float],
         keep_attrs=keep_attrs,
     )

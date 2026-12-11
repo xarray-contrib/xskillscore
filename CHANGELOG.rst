@@ -16,6 +16,8 @@ Breaking Changes
 
 Features
 ~~~~~~~~
+- Unweighted :py:func:`~xskillscore.rmse` can now reduce dimensions split across Dask
+  chunks. (:issue:`207`, :issue:`315`) `Boulea7`_
 - Add sample weights to :py:class:`xskillscore.Contingency` for area-weighted categorical
   forecast verification. (:issue:`411`, :pr:`487`) `bingdongni`_
 - Added :py:meth:`xskillscore.Contingency.cramers_v` for measuring association
@@ -49,6 +51,12 @@ Bug Fixes
   outside the ``[0, 1]`` range of the binary observations. Observations are now
   categorised with a fixed split rather than the forecast-derived threshold, so
   results match ``sklearn.metrics.roc_auc_score``. (:issue:`442`, :pr:`450`) `Aaron Spring`_
+- Fixed :py:func:`~xskillscore.halfwidth_ci_test` returning a ``NaN`` half-width
+  and no significant difference when either score is missing at some time steps.
+  The score means, variances and correlation now use only time steps where both
+  scores are valid, consistent with the sample size. Time coordinates must still
+  match exactly. (:issue:`495`, :issue:`508`, :pr:`496`) `pranjalbhatia710`_ and
+  `CAOShurong`_
 - Fixed :py:func:`~xskillscore.pearson_r`, :py:func:`~xskillscore.pearson_r_p_value`,
   :py:func:`~xskillscore.r2` and :py:func:`~xskillscore.linslope` for inputs that are
   constant along ``dim``. Rounding noise (~1e-14) in the mean of a constant series made
@@ -507,10 +515,13 @@ Testing
 .. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
 .. _`Aryan R. Ganjoo`: https://github.com/AryanRG
+.. _`CAOShurong`: https://github.com/CAOShurong
+.. _`Boulea7`: https://github.com/Boulea7
 .. _`bingdongni`: https://github.com/bingdongni
 .. _`Dougie Squire`: https://github.com/dougiesquire
 .. _`Kkkakania`: https://github.com/Kkkakania
 .. _`mcsitter`: https://github.com/mcsitter
+.. _`pranjalbhatia710`: https://github.com/pranjalbhatia710
 .. _`Riley X. Brady`: https://github.com/bradyrx
 .. _`Ray Bell`: https://github.com/raybellwaves
 .. _`Taher Chegini`: https://github.com/cheginit
