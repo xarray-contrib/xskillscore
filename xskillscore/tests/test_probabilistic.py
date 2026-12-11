@@ -119,6 +119,112 @@ def test_crps_ensemble_weighted(o, f_prob, weights_cos_lat):
     assert not (actual_no_weights == actual).all()
 
 
+def crps_ensemble_double_sum(observations, forecasts, fair, member_dim="member"):
+    """Direct O(M**2) double-sum implementation of the (fair) ensemble CRPS."""
+    x_i = forecasts.rename({member_dim: "_i"})
+    x_j = forecasts.rename({member_dim: "_j"})
+    M = forecasts.notnull().sum(member_dim)
+    denominator = 2 * M * (M - 1) if fair else 2 * M**2
+    skill = abs(forecasts - observations).mean(member_dim)
+    spread = abs(x_i - x_j).sum(["_i", "_j"]) / denominator
+    return skill - spread
+
+
+def test_crps_ensemble_fair_hand_computed():
+    """Test fair crps_ensemble against a hand-computed reference."""
+    observations = xr.DataArray(2.0)
+    forecasts = xr.DataArray([1.0, 3.0, 4.0], coords=[("member", [0, 1, 2])])
+    # skill = (1 + 1 + 2) / 3 = 4 / 3
+    # sum_ij |x_i - x_j| = 2 * (2 + 3 + 1) = 12
+    # fair = 4 / 3 - 12 / (2 * 3 * 2) = 1 / 3
+    npt.assert_allclose(
+        crps_ensemble(forecasts=forecasts, observations=observations, fair=True), 1 / 3
+    )
+    # standard = 4 / 3 - 12 / (2 * 3 ** 2) = 2 / 3
+    npt.assert_allclose(crps_ensemble(observations, forecasts, fair=False), 2 / 3)
+
+
+@pytest.mark.parametrize("fair_bool", [True, False])
+def test_crps_ensemble_fair_equals_double_sum(o, f_prob, fair_bool):
+    """Test that the efficient reconstruction equals the direct double-sum."""
+    actual = crps_ensemble(o, f_prob, dim=[], fair=fair_bool)
+    expected = crps_ensemble_double_sum(o, f_prob, fair=fair_bool)
+    assert_allclose(actual, expected)
+
+
+def test_crps_ensemble_fair_default_False(o, f_prob):
+    """Test that fair=False is identical to not specifying fair."""
+    assert_identical(crps_ensemble(o, f_prob), crps_ensemble(o, f_prob, fair=False))
+
+
+def test_crps_ensemble_fair_smaller_than_unfair(o, f_prob):
+    """Test that fair crps_ensemble is smaller than the biased crps_ensemble."""
+    fair = crps_ensemble(o, f_prob, dim=[], fair=True)
+    unfair = crps_ensemble(o, f_prob, dim=[], fair=False)
+    assert (fair <= unfair).all()
+
+
+def test_crps_ensemble_fair_less_biased_than_unfair(o, f_prob):
+    """Test that fair crps_ensemble depends less on ensemble size than unfair."""
+    large = f_prob
+    small = f_prob.isel(member=slice(None, 2))
+    fair_bias = abs(crps_ensemble(o, small, fair=True) - crps_ensemble(o, large, fair=True))
+    unfair_bias = abs(crps_ensemble(o, small, fair=False) - crps_ensemble(o, large, fair=False))
+    assert fair_bias < unfair_bias
+
+
+def test_crps_ensemble_fair_nan_members(o, f_prob):
+    """Test that fair crps_ensemble counts only non-NaN members as M."""
+    f_prob_nan = f_prob.copy()
+    f_prob_nan[-1] = np.nan
+    actual = crps_ensemble(o, f_prob_nan, dim=[], fair=True)
+    # equals dropping the all-NaN member, i.e. M = number of non-NaN members
+    expected = crps_ensemble(o, f_prob.isel(member=slice(None, -1)), dim=[], fair=True)
+    assert_allclose(actual, expected)
+    assert actual.notnull().all()
+
+
+@pytest.mark.parametrize("fair_bool", [True, False])
+def test_crps_ensemble_keep_attrs_from_observations(o, f_prob, fair_bool):
+    """Test that crps_ensemble keeps the attributes of observations, not forecasts."""
+    o.attrs = {"source": "observations"}
+    f_prob.attrs = {"source": "forecasts"}
+    actual = crps_ensemble(o, f_prob, fair=fair_bool, keep_attrs=True)
+    assert actual.attrs == o.attrs
+
+
+def test_crps_ensemble_fair_member_weights_raises(o, f_prob):
+    """Test that fair crps_ensemble raises for weighted members."""
+    member_weights = xr.ones_like(f_prob)
+    with pytest.raises(ValueError, match="equally weighted members"):
+        crps_ensemble(o, f_prob, member_weights=member_weights, fair=True)
+
+
+def test_crps_ensemble_fair_one_member_raises(o, f_prob):
+    """Test that fair crps_ensemble raises for a single member."""
+    with pytest.raises(ValueError, match="at least 2 members"):
+        crps_ensemble(o, f_prob.isel(member=[0]), fair=True)
+
+
+@pytest.mark.parametrize("chunk_bool", [True, False])
+@pytest.mark.parametrize("input_type", ["Dataset", "multidim Dataset", "DataArray"])
+@pytest.mark.parametrize("keep_attrs", [True, False])
+def test_crps_ensemble_fair_api_and_inputs(o, f_prob, keep_attrs, input_type, chunk_bool):
+    """Test that fair crps_ensemble keeps attributes, chunking and input types."""
+    o, f_prob = modify_inputs(o, f_prob, input_type, chunk_bool)
+    actual = crps_ensemble(o, f_prob, fair=True, keep_attrs=keep_attrs)
+    assert_chunk(actual, chunk_bool)
+    assert_keep_attrs(actual, o, keep_attrs)
+    assign_type_input_output(actual, o)
+
+
+@pytest.mark.parametrize("dim", DIMS)
+def test_crps_ensemble_fair_dim(o, f_prob, dim):
+    """Check that fair crps_ensemble reduces only dim."""
+    actual = crps_ensemble(o, f_prob, dim=dim, fair=True)
+    assert_only_dim_reduced(dim, actual, o)
+
+
 @pytest.mark.parametrize("chunk_bool", [True, False])
 @pytest.mark.parametrize("input_type", ["Dataset", "multidim Dataset", "DataArray"])
 @pytest.mark.parametrize("keep_attrs", [True, False])
@@ -921,6 +1027,54 @@ def test_roc_returns(
     )
 
 
+@pytest.mark.parametrize("bin_edges", ["continuous", np.linspace(0, 1, 11)])
+@pytest.mark.parametrize("input", ["Dataset", "DataArray"])
+def test_roc_long_name_attrs(forecast_1d_long, observation_1d_long, bin_edges, input):
+    """Test that roc outputs carry long_name attrs, e.g. for plot labels (GH #240)."""
+    forecast = forecast_1d_long.clip(0, 1)
+    observation = observation_1d_long > 0.5
+    if input == "Dataset":
+        forecast = forecast.to_dataset(name="var")
+        observation = observation.to_dataset(name="var")
+
+    def _long_name(x):
+        return x["var"].attrs["long_name"] if input == "Dataset" else x.attrs["long_name"]
+
+    fpr, tpr, area = roc(
+        observation, forecast, bin_edges, dim="time", return_results="all_as_tuple"
+    )
+    assert _long_name(fpr) == "false positive rate"
+    assert _long_name(tpr) == "true positive rate"
+    assert _long_name(area) == "area under curve"
+    assert fpr.probability_bin.attrs["long_name"] == "probability bin edge"
+    assert tpr.probability_bin.attrs["long_name"] == "probability bin edge"
+
+    area = roc(observation, forecast, bin_edges, dim="time", return_results="area")
+    assert _long_name(area) == "area under curve"
+
+    results = roc(observation, forecast, bin_edges, dim="time", return_results="all_as_metric_dim")
+    assert _long_name(results) == "relative operating characteristic"
+    assert results.probability_bin.attrs["long_name"] == "probability bin edge"
+
+
+@pytest.mark.parametrize("drop_intermediate_bool", [True, False])
+@pytest.mark.parametrize("bin_edges", ["continuous", "symmetric"])
+def test_roc_area_dask_matches_numpy_without_future_warning(
+    forecast_1d_long, observation_1d_long, symmetric_edges, bin_edges, drop_intermediate_bool
+):
+    """roc area on dask inputs equals numpy inputs and does not fall back to
+    numpy.trapezoid on dask arrays, which dask warns about with a FutureWarning."""
+    observation = observation_1d_long > 0.5
+    forecast = forecast_1d_long.clip(0, 1)
+    edges = symmetric_edges if bin_edges == "symmetric" else bin_edges
+    kwargs = dict(bin_edges=edges, drop_intermediate=drop_intermediate_bool)
+    expected = roc(observation, forecast, **kwargs)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        actual = roc(observation.chunk(), forecast.chunk(), **kwargs)
+    assert_allclose(actual.compute(), expected)
+
+
 def test_roc_auc_score_random_forecast(forecast_1d_long, observation_1d_long, symmetric_edges):
     """Test that ROC AUC around 0.5 for random forecast."""
     area = roc(
@@ -1034,6 +1188,40 @@ def test_roc_bin_edges_continuous_against_sklearn(
     if not drop_intermediate_bool:  # drops sometimes one too much or too little
         assert (xs_fpr == sk_fpr).all()
         assert (xs_tpr == sk_tpr).all()
+
+
+@pytest.mark.parametrize("drop_intermediate_bool", [False, True])
+def test_roc_continuous_forecast_out_of_unit_range_against_sklearn(drop_intermediate_bool):
+    """Continuous ROC must match sklearn even when forecasts lie outside [0, 1].
+
+    Regression test for GH #442: observations are binary but were categorised
+    with the forecast-derived threshold, so events were never detected once
+    forecast magnitudes exceeded the [0, 1] range of the observations.
+    """
+    np.random.seed(1512)
+    obs_raw = xr.DataArray(
+        np.random.normal(0.5, 0.2, size=(20, 10)),
+        coords=[("time", np.arange(20)), ("points", np.arange(10))],
+    )
+    da_obs = (obs_raw > 0.5).astype(int)
+    # forecast shifted out of [0, 1] per point and with a transposed dim order
+    alpha = xr.DataArray(np.linspace(0, 1, num=10), coords=[("points", np.arange(10))])
+    err = xr.DataArray(np.random.normal(0.0, 0.03, size=20), coords=[("time", np.arange(20))])
+    da_forecast = alpha + obs_raw + err
+
+    xs_area = roc(
+        da_obs,
+        da_forecast,
+        "continuous",
+        dim="time",
+        drop_intermediate=drop_intermediate_bool,
+        return_results="area",
+    )
+    for point in range(da_obs.points.size):
+        sk_area = roc_auc_score(
+            da_obs.isel(points=point).values, da_forecast.isel(points=point).values
+        )
+        np.testing.assert_allclose(xs_area.isel(points=point), sk_area)
 
 
 def test_roc_bin_edges_drop_intermediate(forecast_1d_long, observation_1d_long):

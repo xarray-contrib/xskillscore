@@ -1,7 +1,6 @@
 """utility functions for printing version information
 see pandas/pandas/util/_print_versions.py"""
 
-import codecs
 import importlib
 import locale
 import os
@@ -30,12 +29,7 @@ def get_sys_info():
             pass
         else:
             if pipe.returncode == 0:
-                commit = so
-                try:
-                    commit = so.decode("utf-8")
-                except ValueError:
-                    pass
-                commit = commit.strip().strip('"')
+                commit = so.decode("utf-8", errors="replace").strip().strip('"')
 
     blob.append(("commit", commit))
 
@@ -106,7 +100,7 @@ def show_versions(as_json=False):
         if as_json is True:
             print(j)
         else:
-            with codecs.open(as_json, "wb", encoding="utf8") as f:
+            with open(as_json, "w", encoding="utf8") as f:
                 json.dump(j, f, indent=2)
 
     else:

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import xarray as xr
 from dask import is_dask_collection
 from xarray.testing import assert_equal
 
@@ -372,3 +373,77 @@ def test_halfwidth_ci_test_alpha_hwci(a_1d, a_1d_worse_less_corr, b_1d):
         actual_small_alpha_alpha,
     ) = halfwidth_ci_test(a_1d, a_1d_worse_less_corr, b_1d, METRIC, alpha=0.01)
     assert actual_large_alpha_alpha < actual_small_alpha_alpha
+
+
+@pytest.mark.parametrize("input", ["DataArray", "Dataset"])
+def test_halfwidth_ci_test_missing_scores_use_paired_samples(input):
+    """Test halfwidth_ci_test only uses time steps where both scores are valid.
+
+    Regression test for https://github.com/xarray-contrib/xskillscore/issues/495
+    """
+    f1 = xr.DataArray([0, 1, 0, 1, 0, 1, 20, np.nan], dims="time")
+    f2 = xr.DataArray([9, 11, 10, 9, 10, 12, np.nan, 100], dims="time")
+    paired = f1.notnull() & f2.notnull()
+    f1_paired = f1.isel(time=paired)
+    f2_paired = f2.isel(time=paired)
+    if input == "Dataset":
+        f1, f2, f1_paired, f2_paired = (
+            x.to_dataset(name="var") for x in [f1, f2, f1_paired, f2_paired]
+        )
+
+    actual = halfwidth_ci_test(f1, f2)
+    expected = halfwidth_ci_test(f1_paired, f2_paired)
+    for a, e in zip(actual, expected):
+        xr.testing.assert_allclose(a, e)
+
+    significantly_different, diff, hwci = actual
+    if input == "Dataset":
+        significantly_different, diff, hwci = (
+            x["var"] for x in [significantly_different, diff, hwci]
+        )
+    assert np.isfinite(hwci)
+    assert significantly_different
+    xr.testing.assert_allclose(diff, xr.DataArray(29 / 3))
+
+
+def test_halfwidth_ci_test_missing_forecasts_use_paired_samples(a, b):
+    """Test halfwidth_ci_test with metric and asymmetric missing forecasts."""
+    a_worse = a.copy()
+    a_worse[::2, :, :] = a_worse[::2, :, :] + OFFSET
+    a_nan = a.copy()
+    a_nan[0, 0, 0] = np.nan
+    a_worse_nan = a_worse.copy()
+    a_worse_nan[1, 0, 0] = np.nan
+
+    actual = halfwidth_ci_test(a_nan, a_worse_nan, b, METRIC, dim=[])
+    for x in actual[1:]:
+        assert np.isfinite(x).all()
+
+    point = {"lat": 0, "lon": 0}
+    paired = slice(2, None)
+    expected = halfwidth_ci_test(
+        a.isel(point).isel(time=paired),
+        a_worse.isel(point).isel(time=paired),
+        b.isel(point).isel(time=paired),
+        METRIC,
+        dim=[],
+    )
+    for act, exp in zip(actual, expected):
+        xr.testing.assert_allclose(act.isel(point), exp)
+
+
+@pytest.mark.parametrize("chunk", [False, True])
+@pytest.mark.parametrize("start", [1, 10])
+def test_halfwidth_ci_test_mismatched_time_raises(start, chunk):
+    """Test halfwidth_ci_test does not intersect differing time coordinates.
+
+    Regression test for https://github.com/xarray-contrib/xskillscore/issues/508
+    """
+    f1 = xr.DataArray([0.0, 1, 0, 1, 0, 1], dims="time", coords={"time": range(6)})
+    f2 = xr.DataArray(
+        [9.0, 11, 10, 9, 10, 12], dims="time", coords={"time": range(start, start + 6)}
+    )
+    if chunk:
+        f1, f2 = f1.chunk(), f2.chunk()
+    with pytest.raises(ValueError):
+        halfwidth_ci_test(f1, f2)

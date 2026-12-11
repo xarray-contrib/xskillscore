@@ -1,6 +1,7 @@
-# CLAUDE.md
+# AGENTS.md — xskillscore
 
 This file provides guidance to AI coding agents when working with code in this repository.
+`CLAUDE.md` is a symlink to it.
 
 ## Project Overview
 
@@ -9,6 +10,36 @@ This file provides guidance to AI coding agents when working with code in this r
 Originally developed to parallelize forecast metrics for multi-model-multi-ensemble forecasts in the SubX project.
 
 **Related Projects**: [climpred](https://github.com/pangeo-data/climpred) is a key consumer of xskillscore, providing higher-level prediction skill assessment workflows.
+
+**Docs for LLMs**: the [`sphinx-llm`](https://github.com/NVIDIA/sphinx-llm) extension
+(`sphinx_llm.txt` in `docs/source/conf.py`) generates `llms.txt`, `llms-full.txt` and a `.md`
+version of every page during the HTML build, following the [llms.txt standard](https://llmstxt.org),
+e.g. `https://xskillscore.readthedocs.io/en/latest/llms.txt`. No manual upkeep needed.
+
+## Rules for AI Coding Agents Contributing Upstream
+
+Policy: [climpred discussion #972](https://github.com/pangeo-data/climpred/discussions/972), shared by xskillscore. Before opening a PR, check the
+[PR checklist](https://xskillscore.readthedocs.io/en/latest/contributing.html#ai-contributions):
+
+- Issue with a real use case exists and a maintainer agreed. No bug-hunting for its own sake.
+  Link it with a closing keyword (`Closes #123`) in the PR description: the
+  `require-linked-issue.yml` workflow closes PRs by non-maintainers without one.
+- Simple rather than easy: fewer lines, more xarray, less numpy; avoid `try`/`except`
+  (the NumPy-version imports under *NumPy Version Compatibility* are the exception).
+- Your user reviewed and understands each code block.
+- PR starts with a short gist your user wrote, then the (edited) initial prompt.
+- Tests, doctests and `pre-commit` pass locally before pushing.
+- Only one or a few open PRs at a time.
+
+Also follow the [AI policy](CONTRIBUTING.md#ai-policy) (aipolicy.1mb.dev "standard" preset):
+
+- Stay within the scope of the task; prefer editing existing files over creating new ones.
+- One logical change per commit; reference the issue.
+- Add an `Assisted-by: <tool name>` (or `Co-authored-by:`) trailer to AI-assisted commits.
+- Do not write the PR gist or review comments on other contributors' PRs.
+- Never weaken or skip tests or CI checks to make them pass.
+- Ask for clarification when requirements are ambiguous.
+- Your user reviews all AI-generated code before asking maintainers to review.
 
 ## Development Commands
 
@@ -35,6 +66,13 @@ pytest -m "not slow"  # Skip slow tests
 pytest -m "not network"  # Skip tests requiring network
 ```
 
+Property-based tests (Hypothesis) live in `xskillscore/tests/properties/`; shared
+strategies are in `_strategies.py`, settings profiles in its `conftest.py`. Run with
+many examples (worth doing when changing a metric):
+```bash
+pytest xskillscore/tests/properties --hypothesis-profile=slow
+```
+
 ### Doctests
 
 Run doctests on all modules:
@@ -55,10 +93,13 @@ ruff check --fix .
 ruff format .
 ```
 
-Type checking:
+Type checking with [ty](https://docs.astral.sh/ty/) (pinned to 1.2.0, configured in `[tool.ty]` of `pyproject.toml`):
 ```bash
-mypy xskillscore
+ty check
 ```
+The pre-commit hook installs only the typed core dependencies (numpy, xarray, dask, pandas, packaging);
+the `typecheck` CI job runs `ty check` with all dependencies. Fix diagnostics rather than ignoring
+them; use `# ty: ignore[<rule>]` only for false positives (e.g. `xr.concat` on `Dataset | DataArray`).
 
 ### Documentation
 
@@ -92,6 +133,20 @@ Install with all dependencies:
 pip install -e ".[complete]"
 ```
 
+### CI on GitHub
+
+```bash
+gh pr checks <PR_NUMBER>          # CI status of a PR
+gh run view <RUN_ID> --log-failed # logs of a failed job
+gh run list --limit 5             # recent workflow runs
+```
+
+`require-linked-issue.yml` labels `needs-issue`, comments on and closes pull requests by
+authors without write access (bots excepted) that link no issue via a closing keyword
+(`Closes #123`) in the description. Editing the description to link one reopens them; a
+maintainer reopening one adds `issue-check-override` and exempts it for good. A manual
+`workflow_dispatch` run checks all open pull requests.
+
 ## Architecture
 
 ### Core Module Structure
@@ -108,7 +163,7 @@ The `xskillscore/core/` directory contains the main implementation:
 - **utils.py**: Shared utilities for preprocessing dimensions, weights, and broadcasting
 - **np_deterministic.py**: NumPy implementations of deterministic metrics
 - **np_probabilistic.py**: NumPy implementations of probabilistic metrics
-- **types.py**: Type definitions
+- **types.py**: Type definitions; annotate public metrics with the `XArrayT` TypeVar so a DataArray input returns a DataArray
 
 ### Key Design Patterns
 
@@ -185,8 +240,8 @@ All metrics support Dask arrays via `dask="parallelized"` in `xr.apply_ufunc`. N
 
 ## Python Support
 
-- Minimum Python version: 3.9
-- Supported versions: 3.9, 3.10, 3.11, 3.12, 3.13
+- Minimum Python version: 3.11
+- Supported versions: 3.11, 3.12, 3.13, 3.14 (following xarray)
 
 ## Key Dependencies
 
@@ -204,13 +259,14 @@ Optional acceleration:
 
 ## Contributing Workflow
 
-1. Create a new branch for your feature
+0. Open (or find) an issue with your use case and wait for a maintainer to agree
+1. Create a new branch for your feature (never commit to `main` directly)
 2. Make changes and add tests in `xskillscore/tests/`
 3. Add docstring examples (they are tested via doctest)
 4. Run `pre-commit run --all-files` before committing
 5. Ensure tests pass: `pytest -n auto`
 6. Ensure doctests pass: `python -m pytest --doctest-modules xskillscore --ignore xskillscore/tests`
 7. Update CHANGELOG.rst if appropriate
-8. Submit PR to main branch
+8. Submit PR to main branch: a gist you wrote yourself, `Closes #<issue>`, then the prompt if AI-assisted
 
 Note: CI includes tests on multiple Python versions, doctest validation, and notebook execution in docs.

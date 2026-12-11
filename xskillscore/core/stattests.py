@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from typing import Literal, Mapping, Optional, Tuple, Union
+from typing import Literal, Mapping, Optional, Tuple, Union, overload
 
 import numpy as np
 import xarray as xr
 from statsmodels.stats.multitest import multipletests as statsmodels_multipletests
 
-from .types import XArray
+from .types import XArray, XArrayT
 
 
 def _multipletests_numpy(pvals, **kwargs):
@@ -19,6 +19,57 @@ def _multipletests_numpy(pvals, **kwargs):
         np.full(n, float(alphacSidak)),
         np.full(n, float(alphacBonf)),
     )
+
+
+@overload
+def multipletests(
+    p: XArrayT,
+    alpha: float = ...,
+    method: Optional[
+        Literal[
+            "bonferroni",
+            "sidak",
+            "holm-sidak",
+            "hs",
+            "holm",
+            "simes-hochberg",
+            "hommel",
+            "fdr_bh",
+            "fdr_by",
+            "fdr_tsbh",
+            "fdr_tsbky",
+        ]
+    ] = ...,
+    keep_attrs=...,
+    *,
+    return_results: Literal["all_as_tuple"],
+    **multipletests_kwargs: Mapping,
+) -> Tuple[XArrayT, ...]: ...
+
+
+@overload
+def multipletests(
+    p: XArrayT,
+    alpha: float = ...,
+    method: Optional[
+        Literal[
+            "bonferroni",
+            "sidak",
+            "holm-sidak",
+            "hs",
+            "holm",
+            "simes-hochberg",
+            "hommel",
+            "fdr_bh",
+            "fdr_by",
+            "fdr_tsbh",
+            "fdr_tsbky",
+        ]
+    ] = ...,
+    keep_attrs=...,
+    return_results: Literal["pvals_corrected", "all_as_result_dim"] = ...,
+    **multipletests_kwargs: Mapping,
+) -> XArrayT: ...
 
 
 def multipletests(
@@ -175,7 +226,7 @@ def multipletests(
 
     ret = xr.apply_ufunc(
         _multipletests_numpy,
-        p.stack(s=p.dims),
+        p.stack(s=list(p.dims)),
         input_core_dims=[["s"]],
         vectorize=False,
         output_core_dims=[["s"], ["s"], ["s"], ["s"]],

@@ -32,6 +32,7 @@ Distance Metrics
 .. autosummary::
     :toctree: api/
 
+    crmse
     mae
     mape
     me
@@ -111,6 +112,7 @@ Multi-Category Metrics
     :toctree: api/
 
     Contingency.accuracy
+    Contingency.cramers_v
     Contingency.gerrity_score
     Contingency.heidke_score
     Contingency.peirce_score

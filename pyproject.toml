@@ -22,14 +22,14 @@ classifiers = [
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Atmospheric Science",
     "Topic :: Scientific/Engineering :: Mathematics",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {file = "LICENSE.txt"}
 dynamic = ["readme", "version"]
 
@@ -38,6 +38,7 @@ accel = ["bottleneck", "numba >=0.57"]
 test = [
     "xskillscore[accel]",
     "cftime",
+    "hypothesis",
     "matplotlib",
     "packaging",
     "pre-commit",
@@ -109,10 +110,23 @@ lint.select = [
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 
-[tool.mypy]
-ignore_missing_imports = true
-follow_imports = "silent"
+[tool.ty.src]
+exclude = ["asv_bench/", "docs/"]
+
+[tool.ty.analysis]
+# Not installed in the pre-commit hook environment; the CI ty job installs them.
+allowed-unresolved-imports = [
+  "bottleneck.**",
+  "hypothesis.**",
+  "numba.**",
+  "properscoring.**",
+  "pytest.**",
+  "scipy.**",
+  "sklearn.**",
+  "statsmodels.**",
+  "xhistogram.**",
+]
 
 [tool.black]
-target-version = ["py310", "py311", "py312", "py313"]
+target-version = ["py311", "py312", "py313", "py314"]
 line-length = 100

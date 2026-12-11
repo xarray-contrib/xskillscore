@@ -25,3 +25,9 @@ docs/build/
 
 # setuptools-scm
 xskillscore/_version.py
+
+# Not used by CI or docs builds; dependencies come from ci/*.yml and pyproject.toml
+uv.lock
+
+# Hypothesis example database
+.hypothesis/
