@@ -894,7 +894,16 @@ def _smape(a, b, weights, axis, skipna):
     if skipna:
         a, b, weights = _match_nans(a, b, weights)
     weights = _check_weights(weights)
-    smape = np.absolute(a - b) / (np.absolute(a) + np.absolute(b))
+    absolute_error = np.absolute(a - b)
+    nonzero = absolute_error != np.zeros((), dtype=absolute_error.dtype)
+    denominator = np.absolute(a) + np.absolute(b)
+    if absolute_error.dtype == object:
+        # Python number objects can raise on 0/0 regardless of NumPy's error state.
+        ratio = np.divide(absolute_error, denominator, where=nonzero, out=None)
+    else:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ratio = absolute_error / denominator
+    smape = np.where(nonzero, ratio, 0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         if weights is not None:

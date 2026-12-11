@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 import sklearn.metrics
+import xarray as xr
 from scipy.stats import linregress, pearsonr, spearmanr
 from sklearn.metrics import (
     mean_absolute_error,
@@ -105,3 +106,18 @@ def test_xs_same_as_numpy(a_1d, b_1d, xs_np_metrics):
     actual = xs_metric(a_1d, b_1d, "time")
     expected = np_metric(a_1d, b_1d)
     assert np.allclose(actual, expected)
+
+
+@pytest.mark.parametrize("skipna", [False, True])
+def test_smape_matching_zeros(skipna):
+    obs = xr.DataArray([0.0, 0.0, 2.0], dims="time")
+    forecast = xr.DataArray([0.0, 1e-20, 2.0], dims="time")
+
+    assert xs.smape(obs, forecast, dim="time", skipna=skipna).item() == pytest.approx(1 / 3)
+
+
+def test_smape_timedelta():
+    obs = xr.DataArray(np.array([0, 2], dtype="timedelta64[s]"), dims="time")
+    forecast = xr.DataArray(np.array([0, 3], dtype="timedelta64[s]"), dims="time")
+
+    assert xs.smape(obs, forecast, dim="time").item() == pytest.approx(0.1)

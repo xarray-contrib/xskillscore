@@ -37,6 +37,8 @@ Features
 
 Bug Fixes
 ~~~~~~~~~
+- Fixed :py:func:`~xskillscore.smape` to count matching zero values as zero error.
+  (:issue:`232`) `Aryan R. Ganjoo`_
 - Fixed weighted deterministic metrics rejecting valid weights when an unreduced
   dimension name is a substring of the reduction dimension, such as ``t`` and
   ``time``. (:pr:`488`)
@@ -512,6 +514,7 @@ Testing
 .. _`Aaron Spring`: https://github.com/aaronspring
 .. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
+.. _`Aryan R. Ganjoo`: https://github.com/AryanRG
 .. _`CAOShurong`: https://github.com/CAOShurong
 .. _`Boulea7`: https://github.com/Boulea7
 .. _`bingdongni`: https://github.com/bingdongni
