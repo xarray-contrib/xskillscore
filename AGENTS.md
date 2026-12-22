@@ -28,7 +28,9 @@ Policy: [climpred discussion #972](https://github.com/pangeo-data/climpred/discu
   (the NumPy-version imports under *NumPy Version Compatibility* are the exception).
 - Your user reviewed and understands each code block.
 - PR starts with a short gist your user wrote, then the (edited) initial prompt.
-- Tests, doctests and `pre-commit` pass locally before pushing.
+- Open the PR as a draft. Mark it ready for review only once the contribution guide is
+  fulfilled and tests, doctests, `pre-commit` and the docs build (including notebooks)
+  pass locally.
 - Only one or a few open PRs at a time.
 
 Also follow the [AI policy](CONTRIBUTING.md#ai-policy) (aipolicy.1mb.dev "standard" preset):
@@ -144,7 +146,8 @@ gh run list --limit 5             # recent workflow runs
 `require-linked-issue.yml` labels `needs-issue`, comments on and closes pull requests by
 authors without write access (bots excepted) that link no issue via a closing keyword
 (`Closes #123`) in the description. Editing the description to link one reopens them; a
-maintainer reopening one adds `issue-check-override` and exempts it for good. A manual
+maintainer reopening one adds `issue-check-override` and exempts it for good. First-time
+contributors who link an issue get a welcome comment with the contribution guide. A manual
 `workflow_dispatch` run checks all open pull requests.
 
 ## Architecture

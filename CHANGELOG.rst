@@ -82,6 +82,10 @@ Documentation
 
 Internal Changes
 ~~~~~~~~~~~~~~~~
+- The ``require-linked-issue.yml`` comment links the contribution guide and asks to
+  open pull requests as draft first, until all checks pass locally. First-time
+  contributors who link an issue get a welcome comment with the same request. The pull
+  request template asks for a short before/after code example. `Aaron Spring`_
 - Replaced ``mypy`` with ``ty`` for type checking in pre-commit and CI, and fixed its
   diagnostics. Metrics are now typed to return the type of their inputs.
   (:pr:`497`) `Aaron Spring`_

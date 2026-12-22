@@ -1,3 +1,5 @@
+<!-- Open this pull request as a draft first. Mark it "Ready for review" once the contribution guide is fulfilled and all checks below pass locally: https://xskillscore.readthedocs.io/en/latest/contributing.html -->
+
 # Gist
 
 <!-- 2-3 sentences written by you, not by an AI: what and why. AI-assisted? Read https://xskillscore.readthedocs.io/en/latest/contributing.html#ai-contributions -->
@@ -5,6 +7,18 @@
 Closes #(issue)
 
 <!-- Required: replace (issue) with the number of the issue that explains your use case. Pull requests without a linked issue are closed automatically. -->
+
+## Example
+
+<!-- Required for user-facing changes: a short, runnable code example that shows what changes for a user and how it helps them. Include the output (or figure) before and after. Write "not user-facing" for CI, tests or refactoring. -->
+
+```python
+import xskillscore as xs
+
+# Before:
+
+# After:
+```
 
 ## Prompt (if AI-assisted)
 
@@ -31,7 +45,7 @@ Closes #(issue)
 
 -   [ ]  An issue with a use case exists and a maintainer agreed ([AI policy](https://xskillscore.readthedocs.io/en/latest/contributing.html#ai-contributions)).
 -   [ ]  I reviewed and understand each code block.
--   [ ]  Tests, doctests and `pre-commit` pass locally.
+-   [ ]  Tests, doctests, `pre-commit` and the docs build (including notebooks) pass locally.
 -   [ ]  I have added docstrings to all new functions.
 -   [ ]  I have commented my code, particularly in hard-to-understand areas.
 -   [ ]  CHANGELOG is updated with reference to this PR.
