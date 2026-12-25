@@ -7,7 +7,12 @@ from scipy.stats import distributions
 try:
     from bottleneck import nanrankdata as rankdata
 except ImportError:
-    from scipy.stats import rankdata
+    from scipy.stats import rankdata as _scipy_rankdata
+
+    def rankdata(a, axis=None):
+        # Match bottleneck.nanrankdata: rank the finite values and keep
+        # NaNs in place instead of propagating them to the whole slice.
+        return _scipy_rankdata(a, axis=axis, nan_policy="omit")
 
 
 __all__ = [

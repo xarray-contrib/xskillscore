@@ -2,6 +2,8 @@ from typing import Callable, List
 
 import numpy as np
 import pytest
+import xarray as xr
+from scipy import stats
 
 from xskillscore.core.deterministic import (
     crmse,
@@ -62,3 +64,14 @@ def test_metrics_masked(a_fixed_nan, b_fixed_nan, dim, metric):
         assert np.isnan(res_no_skipna).any()
         # # res_no_skipna should have different result then skipna
         assert (res_no_skipna != res_skipna).any()
+
+
+def test_spearman_r_skipna_matches_scipy_without_bottleneck():
+    """spearman_r(skipna=True) ranks the complete pairs, with or without
+    bottleneck installed (issue 513)."""
+    a = xr.DataArray([1.0, 2, 3, np.nan, 5, 6, 7], dims="t")
+    b = xr.DataArray([2.0, 1, 4, 3, 7, 5, 6], dims="t")
+    expected = stats.spearmanr([1, 2, 3, 5, 6, 7], [2, 1, 4, 7, 5, 6])
+    assert float(spearman_r(a, b, dim="t", skipna=True)) == pytest.approx(expected.statistic)
+    assert float(spearman_r_p_value(a, b, dim="t", skipna=True)) == pytest.approx(expected.pvalue)
+    assert np.isnan(float(spearman_r(a, b, dim="t", skipna=False)))
