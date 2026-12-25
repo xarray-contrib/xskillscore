@@ -72,10 +72,6 @@ def test_spearman_r_skipna_matches_scipy_without_bottleneck():
     a = xr.DataArray([1.0, 2, 3, np.nan, 5, 6, 7], dims="t")
     b = xr.DataArray([2.0, 1, 4, 3, 7, 5, 6], dims="t")
     expected = stats.spearmanr([1, 2, 3, 5, 6, 7], [2, 1, 4, 7, 5, 6])
-    assert float(spearman_r(a, b, dim="t", skipna=True)) == pytest.approx(
-        expected.statistic
-    )
-    assert float(spearman_r_p_value(a, b, dim="t", skipna=True)) == pytest.approx(
-        expected.pvalue
-    )
+    assert float(spearman_r(a, b, dim="t", skipna=True)) == pytest.approx(expected.statistic)
+    assert float(spearman_r_p_value(a, b, dim="t", skipna=True)) == pytest.approx(expected.pvalue)
     assert np.isnan(float(spearman_r(a, b, dim="t", skipna=False)))
