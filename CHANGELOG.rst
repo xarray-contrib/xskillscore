@@ -39,6 +39,10 @@ Bug Fixes
 ~~~~~~~~~
 - Fixed :py:func:`~xskillscore.smape` to count matching zero values as zero error.
   (:issue:`232`) `Aryan R. Ganjoo`_
+- Fixed :py:func:`~xskillscore.spearman_r` and its p-values returning ``NaN``
+  with ``skipna=True`` when bottleneck is not installed. The scipy ``rankdata``
+  fallback now ranks the finite values, matching ``bottleneck.nanrankdata``.
+  (:issue:`513`) `Ahmed Elashazlly`_
 - Fixed weighted deterministic metrics rejecting valid weights when an unreduced
   dimension name is a substring of the reduction dimension, such as ``t`` and
   ``time``. (:pr:`488`)
@@ -516,6 +520,7 @@ Testing
 
 
 .. _`Aaron Spring`: https://github.com/aaronspring
+.. _`Ahmed Elashazlly`: https://github.com/ahmedmshazly
 .. _`Abderrahmane El Aoudi`: https://github.com/A2ELAOUDI
 .. _`Andrew Huang`: https://github.com/ahuang11
 .. _`Aryan R. Ganjoo`: https://github.com/AryanRG
